@@ -22,10 +22,10 @@ update that cannot be noted in NVS fails.
 - When the server rejects the stored token (401), the device keeps it and
   any unsent report, and asks to register again at each check. A server
   that answers without a token is asked again at a later check, at least a
-  minute on, with no time limit. That minute does not apply when the server
+  minute later, with no time limit. That minute does not apply when the server
   does not respond or answers 408, 429 or 5xx: the next check asks again.
 - A new image can register during its trial. The confirm timeout is handled
-  between requests, so a rollback still waits behind one at most.
+  between requests, so a rollback still waits behind at most one request.
 - A compiled-in device token is stored once the check response says it
   belongs to this device (`device_token_confirmed`), and a rotated one is
   replaced by the check response's `device_token`.

@@ -78,9 +78,9 @@ Readers fall back as follows, and must keep doing so:
 - `sota_new_part` missing: the update's image is the one that is not at
   `sota_prev_part` (Arduino releases up to 0.6.0 write only `sota_prev_part`).
 - `sota_rb_reason` missing with `sota_trial` 2: `confirm_timeout`.
-- `sota_dev_tok` missing: the compiled-in token is used, or registers the
-  device. Releases before core 1.3.0 always use the compiled-in one, and
-  leave both token keys as they are.
+- `sota_dev_tok` missing: the compiled-in token is used, or is used to
+  register the device. Releases before core 1.3.0 always use the
+  compiled-in one, and leave both token keys as they are.
 - `sota_image` missing: treated like an image that differs (see below).
 
 ## Write order
@@ -136,11 +136,12 @@ token is first used. After a cut in between, the device registers again and
 the server tells it to keep the token.
 
 A device token whose `sota_tok_src` is missing, or that is itself the
-compiled-in one, gets it from the next accepted check-in outside a trial,
-unless a registration token is compiled in, which registers instead.
+compiled-in one, gets `sota_tok_src` written from the next accepted check-in
+outside a trial, unless a registration token is compiled in, in which case
+the device registers instead.
 
 **Dropping a device token:** only when `sota_image` is about to be noted for
-an image flashed another way than by an update, and that image carries a
+an image flashed other than by an update, and that image carries a
 compiled-in token whose hash is not `sota_tok_src`. Erase `sota_dev_tok`,
 then `sota_tok_src`, before the writes for a noted image, so a cut leaves the
 image not noted and the next boot finishes the drop. An erase that fails

@@ -30,7 +30,8 @@
  * Tokens: put the project's registration token (`soto_reg_...`) in the
  * firmware, the same one for every device. It only registers: on its first
  * check a device gets a token of its own, stores it in NVS, and uses that
- * for everything else, so it is never in the firmware (since API 1.3).
+ * for everything else, so the device's own token is never in the firmware
+ * (since API 1.3).
  * - An OTA update never drops the stored token, whatever token the new
  *   image carries, or none.
  * - A USB flash of an image with a different token drops it, so a device
