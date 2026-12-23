@@ -76,8 +76,7 @@ static int step(void)
 
 static bool stored_is(const char *token)
 {
-    char v[SOTA_DEVICE_TOKEN_MAX + 1];
-    return sota_kv_get_str("sota_dev_tok", v, sizeof(v)) ? strcmp(v, token) == 0 : !token[0];
+    return fake_kv_str_is("sota_dev_tok", token);
 }
 
 static bool checks_in_with(const char *token)
@@ -734,7 +733,17 @@ typedef enum {
     READ_USB_SAME_TOKEN,
     READ_USB,
     READ_USB_OVER_UPDATE,
+    READ_USB_IN_TRIAL,
 } read_case_t;
+
+/* A read that fails: the nth from the change of image on, or every one of
+ * key on boot bad_boot, until it recovers after the start of that boot. */
+typedef struct {
+    int nth; /* -1: none */
+    const char *key;
+    int bad_boot;
+    bool recovers;
+} read_fault_t;
 
 /* A boot with this key unreadable (NULL: none), and two check-ins, by which
  * it can be read again or not. */
@@ -749,10 +758,8 @@ static void boot_reading(const char *key, bool recovers)
     fake_kv_unreadable(NULL);
 }
 
-/* Whether a key that cannot be read on boot bad_boot after a change of
- * image leaves the board with the right token. */
-static bool settles(read_case_t what, const char *compiled, const char *key, int bad_boot,
-                    bool recovers)
+/* Whether a board whose image changes ends up with the right token. */
+static bool settles(read_case_t what, const char *compiled, read_fault_t fault)
 {
     bool usb = what >= READ_USB;
     registered_board();
@@ -767,6 +774,7 @@ static bool settles(read_case_t what, const char *compiled, const char *key, int
         step();
         fs.offer_build = 0;
     }
+    fake_kv_fail_read(NULL, fault.nth);
     if (what == READ_OTA_BY_OLDER || what == READ_OTA_BY_OLDER_NO_ROLLBACK) {
         sota_kv_erase("sota_upd_image");
     }
@@ -776,6 +784,12 @@ static bool settles(read_case_t what, const char *compiled, const char *key, int
         run(act_step);
         g_tokens[0] = compiled; /* the previous image was an update too */
     }
+    if (what == READ_USB_IN_TRIAL) {
+        g_cfg.auto_confirm = false;
+        boot(SOTA_RST_SW);
+        step();
+        g_cfg.auto_confirm = true;
+    }
     if (what == READ_OTA_THEN_ANOTHER) fake_server_offer(3, "dep-3");
     if (usb) {
         usb_flash_slot(0, compiled);
@@ -784,7 +798,7 @@ static bool settles(read_case_t what, const char *compiled, const char *key, int
         fs.reg_token = REG_B;
     }
     for (int i = 0; i < 4; ++i) {
-        boot_reading(i == bad_boot ? key : NULL, recovers);
+        boot_reading(i == fault.bad_boot ? fault.key : NULL, fault.recovers);
         if (!usb && !stored_is("soto_dev_1")) return false;
     }
     if (!usb) return checks_in_with("soto_dev_1");
@@ -799,12 +813,91 @@ static void test_unreadable_key(read_case_t what, const char *msg)
     for (int i = 0; i < 2; ++i) {
         for (size_t k = 0; k < KEYS; ++k) {
             for (int b = 0; b < 6; ++b) {
-                if (settles(what, compiled[i], k_keys[k], b / 2, b & 1) || bad++) continue;
+                read_fault_t fault = {-1, k_keys[k], b / 2, b & 1};
+                if (settles(what, compiled[i], fault) || bad++) continue;
                 printf("      %s on boot %d, to %s\n", k_keys[k], b / 2, compiled[i]);
             }
         }
+        int n = 0;
+        do {
+            read_fault_t fault = {n, NULL, -1, false};
+            if (settles(what, compiled[i], fault) || bad++) continue;
+            printf("      read %d, to %s\n", n, compiled[i]);
+        } while (++n < 2000 && n < fake_kv_reads());
     }
     check(bad == 0, msg);
+}
+
+/* One read of sota_trial fails while a trial runs, then project B's image
+ * is flashed over the previous one. */
+static void test_failed_trial_read_then_usb(void)
+{
+    bool ok = true;
+    for (int n = 0; n < 4; ++n) {
+        registered_board();
+        fake_server_offer(2, "dep");
+        step();
+        fs.offer_build = 0;
+        g_cfg.auto_confirm = false;
+        fake_kv_fail_read("sota_trial", n);
+        boot(SOTA_RST_SW);
+        step();
+        fake_kv_fail_read(NULL, -1);
+        ok = ok && fw.running == 1 && g_e.in_trial && stored_is("soto_dev_1");
+        fs.foreign_token = "soto_dev_1";
+        usb_flash("soto_proj_b");
+        step();
+        ok = ok && fw.running == 0 && !fs.saw_foreign && stored_is("");
+    }
+    check(ok, "one failed read of a running trial does not hide a USB flash from it");
+}
+
+/* A trial whose first boot could not read which image it replaced. */
+static void unsettled_trial(void)
+{
+    registered_board();
+    fake_server_offer(2, "dep");
+    g_tokens[1] = "tok";
+    step();
+    fs.offer_build = 0;
+    g_cfg.auto_confirm = false;
+    fake_kv_unreadable("sota_image");
+    boot(SOTA_RST_SW);
+    fake_kv_unreadable(NULL);
+}
+
+static sota_confirm_result_t g_confirm;
+static void act_confirm(void) { g_confirm = sota_engine_confirm(&g_e); }
+
+/* The confirmed image stays, is reported once, and keeps the token. */
+static bool stays_confirmed(void)
+{
+    bool ok = g_confirm == SOTA_CONFIRM_DONE && step() == 0 && !g_e.in_trial;
+    boot(SOTA_RST_POWERON);
+    return ok && checks_in_with("soto_dev_1") && fw.running == 1 && !g_e.in_trial &&
+           fake_server_count("confirmed", NULL) == 1 &&
+           fake_server_count("rolled_back", NULL) == 0;
+}
+
+static void test_confirm_after_failed_read(void)
+{
+    bool ok = true;
+    int n = 0;
+    do {
+        unsettled_trial();
+        g_confirm = SOTA_CONFIRM_NO_TRIAL;
+        fake_kv_before_read(n, act_confirm);
+        bool stayed = step() == 0;
+        if (g_confirm == SOTA_CONFIRM_NO_TRIAL) break;
+        ok = ok && stayed && stays_confirmed();
+    } while (++n < 200);
+    check(ok && n > 10 && n < 200, "a confirm while a check reads storage again is final");
+
+    unsettled_trial();
+    fake_kv_fail_from(0);
+    act_confirm();
+    fake_kv_power_on();
+    check(stays_confirmed(), "  and so is one whose record could not be erased");
 }
 
 static void test_unreadable_token(void)
@@ -1061,6 +1154,8 @@ int main(void)
     test_trial();
     test_timeout_between_requests();
     test_unreadable_token();
+    test_failed_trial_read_then_usb();
+    test_confirm_after_failed_read();
     test_usb_after_failed_read_in_trial();
     test_unreadable_image_before_update();
     test_unreadable_key(READ_OTA, "a failed read after an update keeps the token");
@@ -1072,6 +1167,7 @@ int main(void)
     test_unreadable_key(READ_USB_SAME_TOKEN, "  also after a USB flash with the same token");
     test_unreadable_key(READ_USB, "a failed read after a USB flash never revives the old token");
     test_unreadable_key(READ_USB_OVER_UPDATE, "  also over an update that has not booted");
+    test_unreadable_key(READ_USB_IN_TRIAL, "  also after one during a trial");
     test_update_keeps_token(false, false, "faults in an update without rollback keep the token");
     test_update_keeps_token(true, false, "faults in an update that confirms keep the token");
     test_update_keeps_token(true, true, "faults in an update that rolls back keep the token");

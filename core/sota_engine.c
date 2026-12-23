@@ -390,8 +390,9 @@ static void note_image(sota_engine_t *e, const sota_boot_info_t *info,
  * boot stays on the image already noted. */
 static void forget_update(sota_engine_t *e, const sota_boot_info_t *info)
 {
-    if (e->st.update.to[0] && !e->st.trial && info->running_part == info->boot_part &&
-        !strcmp(e->st.image_id, info->image_id) && sota_state_clear_update()) {
+    if (e->st.update.to[0] && !e->st.trial && !e->st.origin_unreadable &&
+        info->running_part == info->boot_part && !strcmp(e->st.image_id, info->image_id) &&
+        sota_state_clear_update()) {
         sota_engine_reload(e);
     }
 }
@@ -456,22 +457,33 @@ static void resolve_boot(sota_engine_t *e, const sota_boot_info_t *info)
     }
 }
 
-/* Runs again while the token is unsettled: the record is then as the boot
- * found it, or its trial is running. */
+/* Runs again while the token is unsettled. A boot whose trial has started
+ * is resolved already, also when the application confirms it meanwhile. */
 static void settle_boot(sota_engine_t *e)
 {
+    sota_sys_lock();
+    e->record_held = true;
+    bool resolved = e->in_trial || e->confirmed;
+    sota_sys_unlock();
+
     sota_boot_info_t info;
     sota_boot_info(&info);
     sota_engine_reload(e);
     sota_token_load(e, info.image_id);
-    if (sota_engine_waiting) return;
-    if (e->in_trial) {
+    if (resolved) {
         note_image(e, &info, SOTA_BOOT_TRIAL);
-        return;
+    } else if (!sota_engine_waiting) {
+        sota_sys_wdt_quiesce();
+        resolve_boot(e, &info);
+        forget_update(e, &info);
     }
-    sota_sys_wdt_quiesce();
-    resolve_boot(e, &info);
-    forget_update(e, &info);
+
+    sota_sys_lock();
+    e->record_held = e->token_unsettled;
+    bool accept = e->confirmed && !e->record_held;
+    if (accept) e->confirmed = false;
+    sota_sys_unlock();
+    if (accept) accept_record(e);
 }
 
 void sota_engine_validate_boot(sota_engine_t *e)
@@ -505,9 +517,11 @@ sota_confirm_result_t sota_engine_confirm(sota_engine_t *e)
     e->in_trial = false;
     e->ending = false;
     e->timeout_pending = false;
+    e->confirmed = e->record_held;
+    bool accept = !e->record_held;
     sota_sys_unlock();
     SOTA_LOGI("build %u confirmed", (unsigned)e->st.live.build);
-    accept_record(e);
+    if (accept) accept_record(e);
     return SOTA_CONFIRM_DONE;
 }
 

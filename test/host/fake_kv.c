@@ -25,6 +25,11 @@ static int s_writes;
 static int s_fail_at = -1;
 static int s_fail_from = -1;
 static const char *s_unreadable;
+static int s_reads;
+static const char *s_read_fail_key;
+static int s_read_fail_at = -1;
+static int s_read_hook_at = -1;
+static void (*s_read_hook)(void);
 static void (*s_cut_hook)(void);
 
 void fake_kv_reset(void)
@@ -36,12 +41,26 @@ void fake_kv_reset(void)
     s_fail_at = -1;
     s_fail_from = -1;
     s_unreadable = NULL;
+    s_reads = 0;
+    s_read_fail_at = -1;
+    s_read_hook_at = -1;
 }
 
 void fake_kv_cut_after(int n) { s_budget = n; }
 void fake_kv_fail_nth(int n) { s_fail_at = n; }
 void fake_kv_set_cut_hook(void (*hook)(void)) { s_cut_hook = hook; }
 void fake_kv_fail_from(int n) { s_fail_from = n; }
+void fake_kv_fail_read(const char *key, int n)
+{
+    s_read_fail_key = key;
+    s_read_fail_at = n;
+}
+void fake_kv_before_read(int n, void (*hook)(void))
+{
+    s_read_hook_at = n;
+    s_read_hook = hook;
+}
+int fake_kv_reads(void) { return s_reads; }
 void fake_kv_unreadable(const char *key) { s_unreadable = key; }
 void fake_kv_power_on(void) { s_budget = s_fail_from = -1; }
 int fake_kv_writes(void) { return s_writes; }
@@ -53,6 +72,12 @@ static entry_t *find(const char *key)
         if (strcmp(s_entries[i].key, key) == 0) return &s_entries[i];
     }
     return NULL;
+}
+
+bool fake_kv_str_is(const char *key, const char *value)
+{
+    const entry_t *e = find(key);
+    return e ? e->type == T_STR && strcmp((const char *)e->data, value) == 0 : !value[0];
 }
 
 bool fake_kv_step(void)
@@ -92,10 +117,19 @@ static bool put(const char *key, int type, const void *data, size_t len)
     return true;
 }
 
+static bool may_read(const char *key)
+{
+    ++s_reads;
+    if (s_read_hook_at >= 0 && s_read_hook_at-- == 0) s_read_hook();
+    if (s_unreadable && strcmp(s_unreadable, key) == 0) return false;
+    bool counts = !s_read_fail_key || strcmp(s_read_fail_key, key) == 0;
+    return !(counts && s_read_fail_at >= 0 && s_read_fail_at-- == 0);
+}
+
 /* Copies a value of this type, of len bytes, or for a string at most len. */
 static sota_kv_read_t get(const char *key, int type, void *out, size_t len)
 {
-    if (s_unreadable && strcmp(s_unreadable, key) == 0) return SOTA_KV_UNREADABLE;
+    if (!may_read(key)) return SOTA_KV_UNREADABLE;
     const entry_t *e = find(key);
     if (!e || e->type != type) return SOTA_KV_MISSING;
     if (type == T_STR ? e->len > len : e->len != len) return SOTA_KV_MISSING;

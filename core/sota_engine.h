@@ -91,6 +91,9 @@ typedef struct sota_engine {
     bool token_unsettled;       /**< Storage could not say whether a device token is
                                      stored for the running image. None is used,
                                      stored or dropped until it can. */
+    bool record_held;           /**< settle_boot() is not done with the trial record.
+                                     Guarded by sota_sys_lock(), as is confirmed. */
+    bool confirmed;             /**< A confirm left the held record to settle_boot(). */
     bool token_undropped;       /**< A dropped token is still in storage. */
     bool token_rejected;        /**< The stored token's last answer was a 401. */
     bool register_held;         /**< The last registration was answered without a new token, */

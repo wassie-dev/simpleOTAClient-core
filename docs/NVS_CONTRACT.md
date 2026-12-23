@@ -161,7 +161,7 @@ another build than the note while `sota_trial` or `sota_conf_pend` is set, an
 older release applied the update: the image then counts as flashed only when
 neither key is set. The first boot of such a trial writes the note itself.
 The note is erased at the end of a boot without a trial whose image is noted
-and boots next.
+and boots next, unless one of these keys cannot be read then.
 
 **Limit:** releases before core 1.3.0 ignore the stored token and never drop
 it. When one of them is flashed over USB for another project, and that image
