@@ -67,18 +67,34 @@ const char *sota_token_bearer(const sota_engine_t *e)
     return e->cfg.token[0] && !registers(e) ? e->cfg.token : NULL;
 }
 
+static void set_source(sota_engine_t *e, const char *source)
+{
+    if (sota_state_set_token_source(source)) {
+        memmove(e->tokens.source, source, strlen(source) + 1);
+    } else {
+        SOTA_LOGW("token source not saved");
+    }
+}
+
 /* A token that did not reach storage is not used: the server would count
  * it as taken, and the next boot would have none. */
 static bool store_token(sota_engine_t *e, const char *token, const char *source)
 {
-    bool stored = sota_state_save_device_token(token, source);
-    sota_state_load_tokens(&e->tokens);
-    if (stored) {
-        e->token_rejected = false;
-    } else {
+    if (!sota_state_save_device_token(token)) {
         SOTA_LOGE("device token not saved");
+        return false;
     }
-    return stored;
+    sota_copy_field(e->tokens.device, sizeof(e->tokens.device), token);
+    e->token_rejected = false;
+    set_source(e, source);
+    return true;
+}
+
+static void set_source_to_compiled(sota_engine_t *e)
+{
+    char source[SOTA_HASH_HEX_LEN + 1];
+    hash_token(e->cfg.token, source);
+    set_source(e, source);
 }
 
 /* The token came with the compiled-in one. */
@@ -123,8 +139,7 @@ static bool take_answer(sota_engine_t *e, const char *resp)
         return true;
     case SOTA_REGISTER_KEEP:
         if (sota_token_stored(e)) {
-            hash_token(e->cfg.token, e->tokens.source);
-            if (!sota_state_set_token_source(e->tokens.source)) SOTA_LOGW("token source not saved");
+            set_source_to_compiled(e);
             SOTA_LOGI("registered; the stored token stays");
         }
         return false;
@@ -156,11 +171,22 @@ int sota_register(sota_engine_t *e, char *resp, size_t cap, uint32_t *retry_afte
     return status;
 }
 
+/* The stored token has no source it can be told by: none was saved with
+ * it, or it is the compiled-in one itself. A registration token gets its
+ * source from registering. */
+static bool source_missing(const sota_engine_t *e)
+{
+    if (!sota_token_stored(e) || !e->cfg.token[0] || registers(e)) return false;
+    return !e->tokens.source[0] ||
+           (strcmp(e->tokens.device, e->cfg.token) == 0 && compiled_token_changed(e));
+}
+
 void sota_token_check_answered(sota_engine_t *e, const char *resp)
 {
     bool compiled = !sota_token_stored(e) && has_prefix(e->cfg.token, SOTA_DEVICE_TOKEN_PREFIX);
     /* A trial may still roll back to an image with another token. */
     if (e->in_trial || (!compiled && !sota_token_stored(e))) return;
+    if (source_missing(e)) set_source_to_compiled(e);
 
     char next[SOTA_DEVICE_TOKEN_MAX + 1];
     if (sota_protocol_replacement_token(resp, next, sizeof(next)) && sota_token_ok(next)) {

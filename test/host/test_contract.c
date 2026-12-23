@@ -168,7 +168,7 @@ static void test_token_keys(void)
     memset(&after, 0, sizeof(after));
     sota_state_load(&before);
     size_t keys = fake_kv_count();
-    check(sota_state_save_device_token(token, HASH_OLD) && str_is("sota_dev_tok", token) &&
+    check(sota_state_save_device_token(token) && sota_state_set_token_source(HASH_OLD) && str_is("sota_dev_tok", token) &&
               str_is("sota_tok_src", HASH_OLD) && fake_kv_count() == keys + 2,
           "a device token: sota_dev_tok and sota_tok_src, both strings");
     sota_state_load(&after);
@@ -184,12 +184,34 @@ static void test_token_keys(void)
           "a dropped token leaves neither");
 }
 
+static void test_update_note(void)
+{
+    fake_kv_reset();
+    write_arduino_060_trial();
+    size_t keys = fake_kv_count();
+    sota_update_t u;
+    memset(&u, 0, sizeof(u));
+    u.build = 42;
+    strcpy(u.from, "0123456789abcdef");
+    strcpy(u.to, "fedcba9876543210");
+    uint8_t raw[40];
+    check(sota_state_save_update(&u) && fake_kv_count() == keys + 1 &&
+              sota_kv_get_blob("sota_upd_image", raw, sizeof(raw)) && raw[0] == 42 &&
+              memcmp(raw + 4, u.from, 17) == 0 && memcmp(raw + 21, u.to, 17) == 0,
+          "an update's note: one 40-byte blob, sota_upd_image");
+    sota_state_t st;
+    sota_state_load(&st);
+    check(strcmp(st.update.to, u.to) == 0 && classify(&st, B) == SOTA_BOOT_TRIAL,
+          "  which leaves the trial record as it was");
+}
+
 int main(void)
 {
     test_values();
     test_reads_old_records();
     test_old_releases_read_new_records();
     test_token_keys();
+    test_update_note();
     if (g_failures) {
         printf("\n%d contract check(s) failed\n", g_failures);
         return 1;

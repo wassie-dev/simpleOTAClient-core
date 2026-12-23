@@ -28,6 +28,8 @@ typedef struct {
     bool bl_rollback;      /**< The bootloader supports app rollback. */
     uint32_t build[2];     /**< The build each slot holds, 0 = none. */
     uint32_t project;      /**< Part of each image's fingerprint, with its build. */
+    uint32_t flashed[2];   /**< USB flashes of each slot, part of its image's fingerprint. */
+    size_t id_len;         /**< Characters of the running image's fingerprint, 0 = all. */
     int state[2];          /**< IMG_* per slot. */
     int boot;              /**< Slot the next boot selects. */
     int running;
@@ -107,6 +109,9 @@ void fake_world_reset(bool bl_rollback);
 
 /** Offer build to every device below it, as deployment dep. */
 void fake_server_offer(uint32_t build, const char *dep);
+
+/** Flash another image, with this build, into a slot over USB; it boots next. */
+void fake_usb_flash(int slot, uint32_t build);
 
 /** A reset with reason: pick the slot the bootloader starts. A deep-sleep
  *  wake resumes the image that slept. */

@@ -29,6 +29,7 @@ typedef char sota_deployment_fits_report[
 #define K_RB_REASON "sota_rb_reason"
 #define K_OUTBOX "sota_outbox"
 #define K_IMAGE "sota_image"
+#define K_UPDATE "sota_upd_image"
 #define K_DEV_TOK "sota_dev_tok"
 #define K_TOK_SRC "sota_tok_src"
 
@@ -76,6 +77,12 @@ void sota_state_load(sota_state_t *st)
     sota_kv_get_u8(K_CONF_PEND, &st->conf_pend);
     get_str(K_RB_REASON, st->rb_reason, sizeof(st->rb_reason));
     get_str(K_IMAGE, st->image_id, sizeof(st->image_id));
+    sota_update_t update;
+    if (sota_kv_get_blob(K_UPDATE, &update, sizeof(update)) &&
+        sota_field_terminated(update.from, sizeof(update.from)) &&
+        sota_field_terminated(update.to, sizeof(update.to))) {
+        st->update = update;
+    }
 }
 
 bool sota_state_stage_trial(const sota_identity_t *prev, const sota_identity_t *next,
@@ -120,6 +127,16 @@ bool sota_state_set_image_id(const char *image_id)
     return sota_kv_set_str(K_IMAGE, image_id);
 }
 
+bool sota_state_save_update(const sota_update_t *update)
+{
+    return sota_kv_set_blob(K_UPDATE, update, sizeof(*update));
+}
+
+bool sota_state_clear_update(void)
+{
+    return sota_kv_erase(K_UPDATE);
+}
+
 bool sota_state_mark_rolled_back(const sota_state_t *st, const char *reason)
 {
     return set_identity(K_BUILD, K_HASH, K_VER, &st->prev) &&
@@ -157,11 +174,9 @@ void sota_state_load_tokens(sota_tokens_t *tokens)
     get_str(K_TOK_SRC, tokens->source, sizeof(tokens->source));
 }
 
-bool sota_state_save_device_token(const char *token, const char *source)
+bool sota_state_save_device_token(const char *token)
 {
-    if (strlen(token) > SOTA_DEVICE_TOKEN_MAX || !sota_kv_set_str(K_DEV_TOK, token)) return false;
-    sota_state_set_token_source(source);
-    return true;
+    return strlen(token) <= SOTA_DEVICE_TOKEN_MAX && sota_kv_set_str(K_DEV_TOK, token);
 }
 
 bool sota_state_set_token_source(const char *source)

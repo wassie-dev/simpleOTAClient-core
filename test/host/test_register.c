@@ -37,6 +37,7 @@ static void check(int cond, const char *msg)
 
 static sota_engine_t g_e;
 static sota_config_t g_cfg;
+static const char *g_tokens[2]; /* The token compiled into each slot's image. */
 static int g_reset;
 static bool g_init_ok;
 static uint32_t g_wait;
@@ -46,6 +47,7 @@ static void act_boot(void)
     sota_engine_deinit(&g_e);
     sota_engine_waiting = false;
     fake_bootloader(g_reset);
+    g_cfg.token = g_tokens[fw.running];
     g_init_ok = sota_engine_init(&g_e, &g_cfg);
     sota_engine_validate_boot(&g_e);
 }
@@ -92,7 +94,7 @@ static void new_board(const char *compiled)
     fake_world_reset(true);
     memset(&g_e, 0, sizeof(g_e));
     memset(&g_cfg, 0, sizeof(g_cfg));
-    g_cfg.token = compiled;
+    g_tokens[0] = g_tokens[1] = compiled;
     g_cfg.image_build = 1;
     g_cfg.device.device_id = "aa:bb:cc:dd:ee:ff";
     g_cfg.device.framework = "esp_idf";
@@ -113,11 +115,16 @@ static void registered_board(void)
     step();
 }
 
-/* Another image over USB, with this token compiled in. */
+/* Another image over USB into a slot, with this token compiled in. */
+static void usb_flash_slot(int slot, const char *compiled)
+{
+    fake_usb_flash(slot, 1);
+    g_tokens[slot] = compiled;
+}
+
 static void usb_flash(const char *compiled)
 {
-    fw.project++;
-    g_cfg.token = compiled;
+    usb_flash_slot(0, compiled);
     boot(SOTA_RST_POWERON);
 }
 
@@ -125,8 +132,8 @@ static void usb_flash(const char *compiled)
 static void ota_to(uint32_t build, const char *compiled)
 {
     fake_server_offer(build, "dep");
+    g_tokens[fw.running ^ 1] = compiled;
     check(step() == FAKE_JUMP_RESTART, "the update installs");
-    g_cfg.token = compiled;
     boot(SOTA_RST_SW);
     check(g_e.in_trial, "  and runs as a trial");
 }
@@ -238,8 +245,26 @@ static void test_changed_token_ota(void)
     check(checks_in_with("soto_dev_1") && fs.registrations == 2 &&
               strstr(fs.last_register, "\"current_token_hash\""),
           "a new registration token registers after the trial, and the server keeps the token");
+    boot(SOTA_RST_POWERON);
     step();
-    check(fs.registrations == 2, "  once");
+    check(fs.registrations == 2, "  once, also across a reboot");
+}
+
+/* ESP-IDF can be configured to give the running image's fingerprint short. */
+static void test_short_fingerprint(void)
+{
+    registered_board();
+    g_e.cfg.rollback = g_cfg.rollback = false;
+    fake_server_offer(2, "dep");
+    g_tokens[1] = "tok";
+    fake_kv_cut_after(3); /* the note, then the slot switch, then sota_build */
+    step();
+    fake_kv_power_on();
+    fs.offer_build = 0;
+    fw.id_len = 8;
+    boot(SOTA_RST_POWERON);
+    check(fw.running == 1 && checks_in_with("soto_dev_1"),
+          "an update is recognised by a shortened fingerprint");
 }
 
 static void test_changed_token_usb(void)
@@ -273,13 +298,20 @@ static void test_changed_token_usb(void)
     check(checks_in_with("tok") && stored_is(""), "an image with an older token uses that token");
 
     registered_board();
-    fw.project++;
-    g_cfg.token = REG_B;
+    usb_flash(NULL);
+    check(checks_in_with("soto_dev_1"), "a USB flash without a token keeps the stored one");
+
+    registered_board();
+    usb_flash_slot(0, REG_B);
+    fs.reg_token = REG_B;
     fs.foreign_token = "soto_dev_1";
-    fake_kv_fail_nth(0);
+    fs.device_token[0] = '\0';
+    fake_kv_fail_from(0);
     boot(SOTA_RST_POWERON);
     step();
-    check(!fs.saw_foreign, "a drop that storage refuses still keeps the old token out of use");
+    check(!fs.saw_foreign && fs.registrations == 2 && !g_e.last_check_ok,
+          "a drop storage refuses, and a new token it cannot save, do not bring the old one back");
+    fake_kv_power_on();
     boot(SOTA_RST_POWERON);
     check(stored_is(""), "  and is made up for on the next boot");
 }
@@ -301,6 +333,17 @@ static void test_older_tokens(void)
     fs.confirm_token = true;
     check(checks_in_with("soto_dev_old") && stored_is("soto_dev_old") && fs.registrations == 0,
           "  and is once the server confirms it");
+
+    fs.confirm_token = false;
+    sota_kv_erase("sota_tok_src"); /* a cut after the token was stored */
+    boot(SOTA_RST_POWERON);
+    step();
+    fs.rotate = true;
+    strcpy(fs.pending_token, "soto_dev_next");
+    step();
+    usb_flash("soto_dev_old");
+    check(checks_in_with("soto_dev_next"),
+          "a rebuild with the same token keeps a rotated one, also after a cut while storing");
 }
 
 static void test_rotated_token(void)
@@ -319,6 +362,31 @@ static void test_rotated_token(void)
     fs.reg_token = REG_A2;
     check(checks_in_with("soto_dev_next") && strcmp(fs.device_token, "soto_dev_next") == 0,
           "and used from the next check-in on");
+
+    registered_board();
+    fs.rotate = true;
+    strcpy(fs.pending_token, "soto_dev_next");
+    step();
+    boot(SOTA_RST_POWERON);
+    check(checks_in_with("soto_dev_next") && fs.registrations == 1,
+          "a rotated token keeps its source: the board does not register again");
+    usb_flash(REG_A);
+    check(stored_is("soto_dev_next"), "  nor lose it to a USB flash with the same token");
+
+    new_board("soto_dev_old");
+    strcpy(fs.device_token, "soto_dev_old");
+    strcpy(fs.pending_token, "soto_dev_next");
+    fs.rotate = true;
+    boot(SOTA_RST_POWERON);
+    step();
+    check(stored_is("soto_dev_next") && checks_in_with("soto_dev_next"),
+          "a rotated compiled-in device token is stored and used");
+
+    new_board(REG_A);
+    strcpy(fs.pending_token, "soto_dev_\\n1");
+    boot(SOTA_RST_POWERON);
+    step();
+    check(stored_is("") && fs.checks == 0, "a token with a control character is refused");
 }
 
 static void test_old_server(void)
@@ -331,9 +399,41 @@ static void test_old_server(void)
     check(g_e.in_trial && fs.registrations > 0, "without the endpoint a new image stays a trial");
     sota_engine_timeout_fired(&g_e);
     check(run(act_step) == FAKE_JUMP_RESTART, "  that times out");
-    g_cfg.token = "tok";
     boot(SOTA_RST_SW);
     check(fw.running == 0 && checks_in_with("tok"), "  back to the image whose token works");
+}
+
+/* A USB flash into either slot while an update's trial is unfinished. */
+static void test_usb_during_trial(void)
+{
+    static const char *const compiled[] = {REG_B, "tok"};
+    for (int i = 0; i < 8; ++i) {
+        const char *token = compiled[i & 1];
+        int slot = i >> 1 & 1;
+        bool installed_by_older = i >> 2;
+        registered_board();
+        fake_server_offer(2, "dep");
+        step();
+        if (installed_by_older) sota_kv_erase("sota_upd_image");
+        boot(SOTA_RST_SW);
+        bool trial = g_e.in_trial;
+        fs.foreign_token = "soto_dev_1";
+        fs.reg_token = REG_B;
+        fs.refuse = "over_limit";
+        usb_flash_slot(slot, token);
+        boot(SOTA_RST_POWERON);
+        step();
+        check(trial && !fs.saw_foreign && stored_is(""),
+              "a USB flash during a trial leaves the old project's token unused");
+    }
+
+    /* Flashed before the update's image ever ran. */
+    registered_board();
+    fake_server_offer(2, "dep");
+    step();
+    fs.foreign_token = "soto_dev_1";
+    usb_flash("tok");
+    check(checks_in_with("tok") && !fs.saw_foreign, "  also when the update has not booted yet");
 }
 
 /* The update is the first image that can register: only its trial can. */
@@ -367,7 +467,6 @@ static void test_trial(void)
     check(g_e.in_trial && stored_is("soto_dev_1"), "a trial that registered");
     sota_engine_timeout_fired(&g_e);
     run(act_step);
-    g_cfg.token = "soto_dev_old";
     boot(SOTA_RST_SW);
     check(fw.running == 0 && checks_in_with("soto_dev_1"),
           "  and rolled back leaves a token the previous image can use");
@@ -438,7 +537,78 @@ static bool survive(int reset, bool *ok)
     return cut;
 }
 
-typedef enum { CUT_NEW, CUT_UPDATE, CUT_USB_SAME_PROJECT, CUT_USB_OTHER_PROJECT } cut_t;
+/* Whether a board on an image whose token the server has not accepted yet
+ * still has its own after another update, with power cut (or storage
+ * failing) from the n-th write on, or one write failing. */
+typedef enum { FAULT_CUT, FAULT_STORAGE, FAULT_ONE_WRITE } fault_t;
+
+static bool keeps_token(bool rollback, bool trial_fails, fault_t fault, int n, bool *hit)
+{
+    registered_board();
+    g_cfg.rollback = rollback;
+    g_tokens[1] = REG_A2;
+    fake_server_offer(2, "dep-2");
+    step();
+    boot(SOTA_RST_SW);
+    step();
+    fs.reg_token = NULL;
+    g_tokens[0] = "tok";
+    fake_server_offer(3, "dep-3");
+    if (fault == FAULT_ONE_WRITE) {
+        fake_kv_fail_nth(n);
+    } else if (fault == FAULT_STORAGE) {
+        fake_kv_fail_from(n);
+    } else {
+        fake_kv_cut_after(n);
+    }
+    int before = fake_kv_writes();
+    bool cut = false;
+    for (int boots = 0; boots < 5; ++boots) {
+        int jump = 0;
+        for (int i = 0; !jump && i < 3; ++i) {
+            if (trial_fails && g_e.in_trial) {
+                sota_engine_timeout_fired(&g_e);
+                fs.offer_build = 0;
+            }
+            jump = step();
+        }
+        g_reset = jump == FAKE_JUMP_POWER_CUT ? SOTA_RST_POWERON : SOTA_RST_SW;
+        cut = cut || jump == FAKE_JUMP_POWER_CUT;
+        if (jump || fault == FAULT_STORAGE) fake_kv_power_on();
+        while ((jump = run(act_boot)) != 0) {
+            cut = cut || jump == FAKE_JUMP_POWER_CUT;
+            fake_kv_power_on();
+            g_reset = jump == FAKE_JUMP_POWER_CUT ? SOTA_RST_POWERON : SOTA_RST_SW;
+        }
+    }
+    *hit = fault == FAULT_CUT ? cut : n < fake_kv_writes() - before;
+    bool ok = stored_is("soto_dev_1") && checks_in_with("soto_dev_1");
+    fake_kv_fail_nth(-1);
+    return ok;
+}
+
+static void test_update_keeps_token(bool rollback, bool trial_fails, const char *msg)
+{
+    int bad = 0, faults = 0;
+    for (int fault = FAULT_CUT; fault <= FAULT_ONE_WRITE; ++fault) {
+        bool hit = true;
+        for (int n = 0; hit && n < 100; ++n) {
+            if (!keeps_token(rollback, trial_fails, (fault_t)fault, n, &hit) && !bad++) {
+                printf("      fault %d at write %d\n", fault, n);
+            }
+            faults += hit;
+        }
+    }
+    check(bad == 0 && faults > 20, msg);
+}
+
+typedef enum {
+    CUT_NEW,
+    CUT_UPDATE,
+    CUT_USB_SAME_PROJECT,
+    CUT_USB_OTHER_PROJECT,
+    CUT_USB_TRIAL,
+} cut_t;
 
 static bool cut_run(cut_t what, int n, bool *ok)
 {
@@ -452,9 +622,15 @@ static bool cut_run(cut_t what, int n, bool *ok)
     }
     registered_board();
     fs.approved = true;
-    fw.project++;
-    g_cfg.token = fs.reg_token = what == CUT_USB_SAME_PROJECT ? REG_A2 : REG_B;
-    if (what == CUT_USB_OTHER_PROJECT) {
+    if (what == CUT_USB_TRIAL) {
+        fake_server_offer(2, "dep");
+        step();
+        boot(SOTA_RST_SW);
+        fs.offer_build = 0;
+    }
+    fs.reg_token = what == CUT_USB_SAME_PROJECT ? REG_A2 : REG_B;
+    usb_flash_slot(0, fs.reg_token);
+    if (what != CUT_USB_SAME_PROJECT) {
         fs.foreign_token = "soto_dev_1";
         fs.device_token[0] = '\0';
     }
@@ -481,16 +657,22 @@ int main(void)
     test_refusals();
     test_rejected_token();
     test_changed_token_ota();
+    test_short_fingerprint();
     test_changed_token_usb();
     test_older_tokens();
     test_rotated_token();
     test_old_server();
+    test_usb_during_trial();
     test_trial();
     test_timeout_between_requests();
+    test_update_keeps_token(false, false, "faults in an update without rollback keep the token");
+    test_update_keeps_token(true, false, "faults in an update that confirms keep the token");
+    test_update_keeps_token(true, true, "faults in an update that rolls back keep the token");
     test_power_cuts(CUT_NEW, "power cuts while registering");
     test_power_cuts(CUT_UPDATE, "power cuts while registering and updating");
     test_power_cuts(CUT_USB_SAME_PROJECT, "power cuts after a USB flash with another token");
     test_power_cuts(CUT_USB_OTHER_PROJECT, "power cuts after a USB flash of another project");
+    test_power_cuts(CUT_USB_TRIAL, "power cuts after one during a trial");
 
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "PASSED", g_failures,
            g_failures == 1 ? "" : "s");

@@ -1,5 +1,6 @@
 /**
- * Host checks for the ESP32 port's sota_image_accepts(), built for an
+ * Host checks for the ESP32 port's sota_image_accepts() and
+ * sota_image_close(), built for an
  * ESP32-C6 (CONFIG_IDF_FIRMWARE_CHIP_ID 0x000D) over a stub esp_ota_ops.h.
  *
  *   make -C test/host test
@@ -30,7 +31,14 @@ esp_err_t esp_ota_write(esp_ota_handle_t handle, const void *data, size_t size)
     return ESP_FAIL;
 }
 esp_err_t esp_ota_abort(esp_ota_handle_t handle) { (void)handle; return ESP_OK; }
-esp_err_t esp_ota_end(esp_ota_handle_t handle) { (void)handle; return ESP_FAIL; }
+static esp_err_t g_end = ESP_FAIL;
+esp_err_t esp_ota_end(esp_ota_handle_t handle) { (void)handle; return g_end; }
+esp_err_t esp_ota_get_partition_description(const esp_partition_t *partition, esp_app_desc_t *desc)
+{
+    (void)partition;
+    for (int i = 0; i < 32; ++i) desc->app_elf_sha256[i] = (uint8_t)(0x0f + i * 0x11);
+    return ESP_OK;
+}
 
 static int g_failures = 0;
 
@@ -68,6 +76,12 @@ int main(void)
 
     memset(h, 0, sizeof(h));
     check(sota_image_accepts(h, 13), "13 bytes cannot tell, so they are accepted");
+
+    char id[SOTA_IMAGE_ID_LEN + 1] = "x";
+    check(!sota_image_close(id) && !id[0], "an image ESP-IDF rejects has no fingerprint");
+    g_end = ESP_OK;
+    check(sota_image_close(id) && strcmp(id, "0f20314253647586") == 0,
+          "a written image's fingerprint is its ELF SHA-256 in lowercase hex");
 
     return g_failures ? 1 : 0;
 }

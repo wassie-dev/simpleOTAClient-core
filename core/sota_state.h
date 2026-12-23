@@ -27,6 +27,7 @@
  *   sota_conf_pend  u8    1 until the record's confirmed report is queued
  *   sota_rb_reason  str   why sota_trial is 2; missing means confirm_timeout
  *   sota_outbox     blob  sota_outbox_t: reports waiting to be sent
+ *   sota_upd_image  blob  sota_update_t: the image the last update wrote
  *   sota_dev_tok    str   the device's own token
  *   sota_tok_src    str   sha256 hex of the compiled-in token that
  *                         sota_dev_tok was last accepted under
@@ -64,7 +65,17 @@ typedef struct {
     char version[SOTA_VERSION_MAX + 1]; /**< Display version label. */
 } sota_identity_t;
 
-/** Everything persisted except the outbox, as loaded at boot. */
+/** Characters of an image fingerprint, with the NUL. */
+#define SOTA_IMAGE_ID_CAP 17u
+
+/** The update last written to a slot. Stored as one blob. */
+typedef struct {
+    uint32_t build;               /**< Its build. */
+    char from[SOTA_IMAGE_ID_CAP]; /**< The image it replaces, as noted in sota_image. */
+    char to[SOTA_IMAGE_ID_CAP];   /**< Its image. Empty: no update, or unknown. */
+} sota_update_t;
+
+/** Everything persisted except the outbox and the token, as loaded at boot. */
 typedef struct {
     sota_identity_t live;  /**< sota_build, sota_hash, sota_version: what runs. */
     uint8_t trial;         /**< sota_trial, 0 when missing. */
@@ -76,7 +87,8 @@ typedef struct {
     uint32_t report_build; /**< sota_fail_build */
     uint8_t conf_pend;     /**< sota_conf_pend */
     char rb_reason[24];    /**< sota_rb_reason, empty when missing. */
-    char image_id[17];     /**< sota_image */
+    char image_id[SOTA_IMAGE_ID_CAP]; /**< sota_image */
+    sota_update_t update;  /**< sota_upd_image */
 } sota_state_t;
 
 /** The stored device token and where it came from. Empty when missing. */
@@ -119,6 +131,12 @@ bool sota_state_set_identity(const sota_identity_t *id);
 /** Note the image the live identity runs on. */
 bool sota_state_set_image_id(const char *image_id);
 
+/** Note the update whose slot is about to become bootable. */
+bool sota_state_save_update(const sota_update_t *update);
+
+/** Forget it, once the image it wrote runs or never will. */
+bool sota_state_clear_update(void);
+
 /**
  * The trial is being rolled back: the previous identity goes live, and
  * sota_trial becomes 2 with the reason, for the next boot to report.
@@ -144,13 +162,12 @@ bool sota_state_drop_trial(void);
 /** Load the stored token. A string too long for its field loads as empty. */
 void sota_state_load_tokens(sota_tokens_t *tokens);
 
-/** Store the device's token, then the hash of the compiled-in token it
- *  came from. Cut in between, the source does not match, so the device
- *  registers again and is told to keep the token. False when the token
- *  itself did not reach storage. */
-bool sota_state_save_device_token(const char *token, const char *source);
+/** Store the device's token. */
+bool sota_state_save_device_token(const char *token);
 
-/** The stored token was accepted under another compiled-in token. */
+/** Store the hash of the compiled-in token that the stored one was
+ *  accepted under. It follows the token: after a cut in between, the
+ *  device registers again and is told to keep the token. */
 bool sota_state_set_token_source(const char *source);
 
 /** Remove the stored token. */

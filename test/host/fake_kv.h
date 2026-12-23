@@ -22,6 +22,10 @@ void fake_kv_cut_after(int n);
  *  go through. A write error that is not a power cut. */
 void fake_kv_fail_nth(int n);
 
+/** Fail every write from the one n writes from now on, until
+ *  fake_kv_power_on(). The device keeps running and can switch slots. */
+void fake_kv_fail_from(int n);
+
 /** Called, instead of failing, by the first write the cut stops; it does
  *  not return (the host tests longjmp out, as a power cut stops the code).
  *  NULL to fail the write instead. */

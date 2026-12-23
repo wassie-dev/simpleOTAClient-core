@@ -87,6 +87,20 @@ void fake_server_offer(uint32_t build, const char *dep)
     for (int i = 0; i < 32; ++i) sprintf(fs.checksum + 2 * i, "%02x", digest[i]);
 }
 
+void fake_usb_flash(int slot, uint32_t build)
+{
+    fw.build[slot] = build;
+    fw.flashed[slot]++;
+    fw.state[slot] = IMG_UNDEFINED;
+    fw.boot = slot;
+}
+
+static void image_id(int slot, char id[SOTA_IMAGE_ID_LEN + 1])
+{
+    snprintf(id, SOTA_IMAGE_ID_LEN + 1, "%04x%04x%08x", (unsigned)fw.build[slot],
+             (unsigned)fw.flashed[slot], (unsigned)fw.project);
+}
+
 /* ESP-IDF's: a new image becomes pending on its first boot, and a pending
  * one that was not confirmed before the next reset is given up. */
 void fake_bootloader(int reset_reason)
@@ -161,13 +175,15 @@ void sota_image_abort(void)
     fw.writing = -1;
 }
 
-bool sota_image_finish(void)
+bool sota_image_close(char id[SOTA_IMAGE_ID_LEN + 1])
 {
     int slot = fw.writing;
     fw.writing = -1;
     if (slot < 0 || fw.fail_finish || fw.written_len < 4) return false;
     memcpy(&fw.build[slot], fw.written, 4);
+    fw.flashed[slot] = 0;
     fw.state[slot] = IMG_UNDEFINED;
+    image_id(slot, id);
     return true;
 }
 
@@ -175,8 +191,8 @@ bool sota_image_finish(void)
 
 void sota_boot_info(sota_boot_info_t *info)
 {
-    snprintf(info->image_id, sizeof(info->image_id), "%08x%08x",
-             (unsigned)fw.project, (unsigned)fw.build[fw.running]);
+    image_id(fw.running, info->image_id);
+    if (fw.id_len) info->image_id[fw.id_len] = '\0';
     info->running_part = k_addr[fw.running];
     info->boot_part = k_addr[fw.boot];
     info->reset_reason = fw.reset_reason;

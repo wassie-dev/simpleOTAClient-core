@@ -184,8 +184,8 @@ typedef enum {
  *   after its last byte), or was not the offer's `size` (without one, its
  *   Content-Length).
  * - `checksum_mismatch`: the download did not match its SHA-256.
- * - `update_end_failed`: the image failed ESP-IDF's check, or the boot slot
- *   could not be switched.
+ * - `update_end_failed`: the image failed ESP-IDF's check, could not be
+ *   noted in NVS, or the boot slot could not be switched.
  * - `state_save_failed`: the trial record could not be saved.
  *
  * `reason` for SIMPLEOTA_EVENT_ROLLING_BACK: `confirm_timeout`, or the reset
@@ -341,9 +341,9 @@ typedef struct {
  * @param config  The configuration; copied, so it need not outlive the call.
  * @retval ESP_OK                 Ready.
  * @retval ESP_ERR_INVALID_ARG    A missing token when the device has none
- *                                stored, one with control characters, an unparseable signing key, a
- *                                security_mode out of range, a signed mode
- *                                without a key, STRICT without a project_id,
+ *                                stored, one with control characters, an
+ *                                unparseable signing key, a security_mode
+ *                                out of range, a signed mode without a key, STRICT without a project_id,
  *                                a project_id that is not a lowercase
  *                                hyphenated UUID, a base_url that is not
  *                                https://, or a signing key or signed mode in

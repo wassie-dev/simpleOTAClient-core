@@ -62,6 +62,7 @@ reporting the wrong build, or stuck in a trial. This file is the contract.
 | `sota_conf_pend` | u8 | 1 from staging until the `confirmed` report is queued. | all with rollback |
 | `sota_rb_reason` | str | Why `sota_trial` is 2 (under 24 chars). Missing means `confirm_timeout`. | Arduino 0.5, ESP-IDF 0.1 |
 | `sota_outbox` | blob | Reports waiting to be sent; layout below. Missing: none. | Arduino 0.5, ESP-IDF 0.2 |
+| `sota_upd_image` | blob | The image the last update wrote, and the one it replaces; layout below. Missing: no update under way, or one from a release that does not write it. | core 1.3.0 |
 | `sota_dev_tok` | str | The device's own token, at most 127 chars, used for check-ins and status posts. Missing: none. | core 1.3.0 |
 | `sota_tok_src` | str | sha256 hex (64 chars) of the compiled-in token that `sota_dev_tok` was last accepted under. Missing or different from the running image's: register again. | core 1.3.0 |
 
@@ -81,6 +82,9 @@ Readers fall back as follows, and must keep doing so:
 
 Each step is in this order so that a power cut between any two writes leaves
 a state the next boot resolves to a known image and identity.
+
+**Noting an update:** `sota_upd_image`, once the image is written and before
+anything below. An update that cannot be noted is not applied.
 
 **Staging an update** (before the boot slot switches):
 
@@ -124,12 +128,33 @@ as over USB), so first `sota_build` is set to the image's declared build
 token is first used. After a cut in between, the device registers again and
 the server tells it to keep the token.
 
+A device token whose `sota_tok_src` is missing, or that is itself the
+compiled-in one, gets it from the next accepted check-in outside a trial,
+unless a registration token is compiled in, which registers instead.
+
 **Dropping a device token:** only when `sota_image` is about to be noted for
-an image that nothing explains (above), and that image carries a compiled-in
-token whose hash is not `sota_tok_src`. Erase `sota_dev_tok`, then
-`sota_tok_src`, before the writes listed there, so a cut leaves the image
-not noted and the next boot finishes the drop. No other path erases them: not
-an update, a trial, a rollback, or a 401 from the server.
+an image flashed another way than by an update, and that image carries a
+compiled-in token whose hash is not `sota_tok_src`. Erase `sota_dev_tok`,
+then `sota_tok_src`, before the writes for a noted image, so a cut leaves the
+image not noted and the next boot finishes the drop. No other path erases
+them: not an update, a trial, a rollback, or a 401 from the server.
+
+**Telling an update from a flash:** the running image came from an update
+when it is `sota_upd_image`'s `to` and `sota_image` is its `from`, or, while
+`sota_trial` is set, the other way round (a rollback). Any other image was
+flashed, during a trial too. Without a note, or when `sota_fail_build` names
+another build than the note while `sota_trial` or `sota_conf_pend` is set, an
+older release applied the update: the image then counts as flashed only when
+neither key is set. The first boot of such a trial writes the note itself.
+The note is erased at the end of a boot without a trial whose image is noted
+and boots next.
+
+**Limit:** releases before core 1.3.0 ignore the stored token and never drop
+it. When one of them is flashed over USB for another project, and that image
+is later updated over the air to 1.3.0 or newer, the device finds the token
+of its old project and uses it until it registers again. The older release
+leaves nothing by which the newer one could tell. Flash 1.3.0 or newer when
+moving a device to another project, or erase NVS.
 
 ## Outbox blob
 
@@ -155,6 +180,20 @@ Each report:
 A blob with another version or size, a count above 2, or a report that
 breaks these rules is ignored as if empty.
 
+## Update note blob
+
+`sota_upd_image` is one blob of 40 bytes, little-endian, natural alignment:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | `build`, u32: the update's build |
+| 4 | 17 | `from`, NUL-terminated: `sota_image` when the update was written |
+| 21 | 17 | `to`, NUL-terminated: the update's ELF SHA-256 prefix, 16 hex chars, or fewer when the image wrote the note itself |
+| 38 | 2 | padding |
+
+ESP-IDF can be configured to give the running image's fingerprint shorter
+than 16 characters, so `to` matches one that is a prefix of it.
+
 ## Compatibility checked
 
 `test/host/test_contract.c` checks:
@@ -164,7 +203,7 @@ breaks these rules is ignored as if empty.
   load and classify as those releases meant;
 - that what this release writes is readable, with the same types, by those
   releases;
-- that the token keys change nothing those releases load.
+- that the token keys and the update note change nothing those releases load.
 
 `test/host/test_state.c` and `test_engine.c` cut power at every write above
 and check that each run ends on the image it reports. `test_register.c` does

@@ -114,8 +114,8 @@ typedef struct sota_engine {
 /** Set up an engine. No network access, and no storage access unless the
  *  token is missing. False for a missing token when no device token is
  *  stored, a token or project id with control characters, an unusable
- *  server URL, or while another engine is set up: a device has one trial record, so it runs one
- *  engine until sota_engine_deinit(). */
+ *  server URL, or while another engine is set up: a device has one trial
+ *  record, so it runs one engine until sota_engine_deinit(). */
 bool sota_engine_init(sota_engine_t *e, const sota_config_t *cfg);
 
 /** Pin an Ed25519 public key (PEM). key_id may be NULL. False when the

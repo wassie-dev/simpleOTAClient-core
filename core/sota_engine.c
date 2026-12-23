@@ -10,6 +10,7 @@
 
 #include "sota_boot.h"
 #include "sota_engine_priv.h"
+#include "sota_image.h"
 #include "sota_json.h"
 #include "sota_manifest.h"
 #include "sota_net.h"
@@ -301,6 +302,47 @@ static sota_boot_facts_t boot_facts(const sota_state_t *st, const sota_boot_info
 typedef char sota_image_id_fits_state[
     sizeof(((sota_state_t *)0)->image_id) == SOTA_IMAGE_ID_LEN + 1 ? 1 : -1];
 
+/* The running image's fingerprint may be shorter than the update's. */
+static bool is_update(const sota_update_t *u, const char *image_id)
+{
+    return image_id[0] && strncmp(u->to, image_id, strlen(image_id)) == 0;
+}
+
+/* An update accounts for an image that starts right after the one it
+ * replaced, or for the replaced one, back after a trial. An update without
+ * a note of its own, as from an older release, is known by its record. */
+static bool image_flashed(const sota_state_t *st, const char *image_id)
+{
+    const sota_update_t *u = &st->update;
+    bool record = st->trial || st->conf_pend;
+    if (!u->to[0] || (record && st->report_build != u->build)) return !record;
+    if (is_update(u, image_id) && !strcmp(st->image_id, u->from)) return false;
+    return !(st->trial && is_update(u, st->image_id) && !strcmp(image_id, u->from));
+}
+
+/* A trial that an older release installed gets its note here, so that an
+ * image flashed during the trial is told from its rollback. */
+static void note_trial(const sota_state_t *st, const char *image_id)
+{
+    if (st->update.to[0] && st->update.build == st->report_build) return;
+    sota_update_t u;
+    memset(&u, 0, sizeof(u));
+    u.build = st->report_build;
+    memcpy(u.from, st->image_id, sizeof(u.from));
+    sota_copy_field(u.to, sizeof(u.to), image_id);
+    if (!sota_state_save_update(&u)) SOTA_LOGW("update not noted");
+}
+
+bool sota_image_finish(void)
+{
+    sota_update_t u;
+    memset(&u, 0, sizeof(u));
+    if (!sota_image_close(u.to)) return false;
+    u.build = s_owner->offer.build;
+    memcpy(u.from, s_owner->st.image_id, sizeof(u.from));
+    return sota_state_save_update(&u);
+}
+
 /* Note the running image. One that changed with no update to account for
  * it came another way: a serial flash, perhaps of another project, so the
  * stored build no longer describes it. It reports the build it declares,
@@ -310,36 +352,42 @@ static void note_image(sota_engine_t *e, const sota_boot_info_t *info,
 {
     if (!info->image_id[0] || !strcmp(info->image_id, e->st.image_id)) return;
     bool token_settled = true;
-    if (outcome == SOTA_BOOT_NONE && !e->st.conf_pend) {
+    if (image_flashed(&e->st, info->image_id)) {
         token_settled = sota_token_image_flashed(e);
+    } else if (outcome == SOTA_BOOT_TRIAL) {
+        note_trial(&e->st, info->image_id);
+    }
+    if (outcome == SOTA_BOOT_NONE && !e->st.conf_pend) {
         sota_identity_t id = {e->cfg.image_build, "", ""};
         SOTA_LOGW("running an image SimpleOTA did not install; reporting build %u",
                   (unsigned)id.build);
         sota_state_set_identity(&id);
     }
-    /* Not noted, the image is seen as new again on the next boot. */
-    if (token_settled) sota_state_set_image_id(info->image_id);
+    /* Not noted, the image is seen as new again on the next boot. A write
+     * that fails once is tried again: this boot's record may explain the
+     * image, and the next boot no longer has it. */
+    if (token_settled && !sota_state_set_image_id(info->image_id)) {
+        sota_state_set_image_id(info->image_id);
+    }
     sota_engine_reload(e);
 }
 
-void sota_engine_validate_boot(sota_engine_t *e)
+/* The update's note is done with once no trial depends on it and the next
+ * boot stays on the image already noted. */
+static void forget_update(sota_engine_t *e, const sota_boot_info_t *info)
 {
-    if (e->validated || !running(e)) return;
-    e->validated = true;
-    sota_engine_reload(e);
-    sota_state_load_tokens(&e->tokens);
-    sota_sys_lock();
-    sota_state_load_outbox(&e->outbox);
-    sota_sys_unlock();
-    if (sota_engine_waiting) return;
+    if (e->st.update.to[0] && !e->st.trial && info->running_part == info->boot_part &&
+        !strcmp(e->st.image_id, info->image_id) && sota_state_clear_update()) {
+        sota_engine_reload(e);
+    }
+}
 
-    sota_boot_info_t info;
-    sota_boot_info(&info);
-    sota_sys_wdt_quiesce();
-    sota_boot_facts_t facts = boot_facts(&e->st, &info);
+static void resolve_boot(sota_engine_t *e, const sota_boot_info_t *info)
+{
+    sota_boot_facts_t facts = boot_facts(&e->st, info);
 
     sota_boot_outcome_t outcome = sota_classify_boot(&facts);
-    note_image(e, &info, outcome);
+    note_image(e, info, outcome);
     switch (outcome) {
     case SOTA_BOOT_NONE:
         /* An update applied without a trial left its report context. */
@@ -352,7 +400,7 @@ void sota_engine_validate_boot(sota_engine_t *e)
         /* The rollback is saved, so the boot that follows reports it. A
          * previous image that cannot be selected would restart forever. */
         SOTA_LOGW("finishing a rollback that power loss cut short");
-        if (info.pending || sota_boot_set(e->st.prev_part)) sota_boot_rollback(e->st.prev_part);
+        if (info->pending || sota_boot_set(e->st.prev_part)) sota_boot_rollback(e->st.prev_part);
         SOTA_LOGE("previous image cannot be selected; staying on this one");
         sota_state_drop_trial();
         sota_engine_reload(e);
@@ -361,7 +409,7 @@ void sota_engine_validate_boot(sota_engine_t *e)
         report_rollback(e, e->st.rb_reason[0] ? e->st.rb_reason : "confirm_timeout");
         return;
     case SOTA_BOOT_ROLLED_BACK: {
-        const char *cause = rollback_cause(e, info.reset_reason);
+        const char *cause = rollback_cause(e, info->reset_reason);
         SOTA_LOGW("back on the previous image (%s)", cause);
         sota_state_set_identity(&e->st.prev);
         report_rollback(e, cause);
@@ -384,14 +432,32 @@ void sota_engine_validate_boot(sota_engine_t *e)
     case SOTA_BOOT_TRIAL_RESET:
     case SOTA_BOOT_TRIAL:
         if (e->cfg.rollback &&
-            (outcome == SOTA_BOOT_TRIAL_RESET || sota_reset_is_crash(info.reset_reason))) {
+            (outcome == SOTA_BOOT_TRIAL_RESET || sota_reset_is_crash(info->reset_reason))) {
             e->in_trial = true;
             e->ending = true;
-            roll_back(e, sota_rollback_reason(info.reset_reason));
+            roll_back(e, sota_rollback_reason(info->reset_reason));
         }
         start_trial(e, facts.staged != 0);
         return;
     }
+}
+
+void sota_engine_validate_boot(sota_engine_t *e)
+{
+    if (e->validated || !running(e)) return;
+    e->validated = true;
+    sota_engine_reload(e);
+    sota_state_load_tokens(&e->tokens);
+    sota_sys_lock();
+    sota_state_load_outbox(&e->outbox);
+    sota_sys_unlock();
+    if (sota_engine_waiting) return;
+
+    sota_boot_info_t info;
+    sota_boot_info(&info);
+    sota_sys_wdt_quiesce();
+    resolve_boot(e, &info);
+    forget_update(e, &info);
 }
 
 sota_confirm_result_t sota_engine_confirm(sota_engine_t *e)
