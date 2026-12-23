@@ -176,7 +176,7 @@ registers again. An image with a project or device token, or none, never
 registers, so the device stays on the old project. The older release leaves
 nothing by which the newer one could tell. Flash 1.3.0 or newer when moving
 a device to another project, or erase NVS, which also loses the device's
-token (see [Where](#where)).
+token (see "Where" above).
 
 **Limit:** an image flashed over USB into the slot of an unconfirmed update
 takes that update's place in the trial record, so its first boot can roll
