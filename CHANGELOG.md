@@ -14,14 +14,16 @@ update that cannot be noted in NVS fails.
   token (`soto_reg_...`) in `simpleota_config_t::token`, the same for every
   device. A device registers with it (`POST /api/v1/ota/register/`), stores
   the token of its own that the server answers with, and uses that for
-  check-ins and status posts. The device token is never in the firmware.
+  check-ins and status posts. Firmware with a registration token never
+  contains a device token.
 - The stored token survives every OTA update, also one to an image with
   another token or none. A USB flash of an image with a different token
   drops it.
 - When the server rejects the stored token (401), the device keeps it and
   any unsent report, and asks to register again at each check. A server
   that answers without a token is asked again at a later check, at least a
-  minute on, with no time limit.
+  minute on, with no time limit. That minute does not apply when the server
+  does not respond or answers 408, 429 or 5xx: the next check asks again.
 - A new image can register during its trial. The confirm timeout is handled
   between requests, so a rollback still waits behind one at most.
 - A compiled-in device token is stored once the check response says it

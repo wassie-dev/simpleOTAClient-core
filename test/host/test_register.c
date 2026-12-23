@@ -210,6 +210,8 @@ static void test_rejected_token(void)
               strstr(fs.last_register, "\"current_token_hash\""),
           "a 401 asks to register again and keeps the token and the report");
     check(g_wait == SOTA_DEFAULT_CHECK_INTERVAL_S, "  without quick retries");
+    run(act_step);
+    check(fs.registrations == 2, "  and not again within a minute, however often the app checks");
     boot(SOTA_RST_POWERON);
     check(stored_is("soto_dev_1") && g_e.outbox.count == 1, "  across a reboot too");
     fs.register_status = 503;
@@ -310,9 +312,6 @@ static void test_changed_token_usb(void)
     step();
     check(!fs.saw_foreign && fs.registrations == 2 && !g_e.last_check_ok,
           "a drop storage refuses, and a new token it cannot save, do not bring the old one back");
-    fake_kv_power_on();
-    boot(SOTA_RST_POWERON);
-    check(stored_is(""), "  and is made up for on the next boot");
 }
 
 /* Project B's image over USB, on a boot that cannot erase project A's token. */
@@ -326,8 +325,13 @@ static void failed_drop(const char *compiled)
     check(stored_is("soto_dev_1"), "a USB flash whose drop fails once");
 }
 
-static void test_update_after_failed_drop(void)
+static void test_failed_drop(void)
 {
+    failed_drop("tok");
+    boot(SOTA_RST_POWERON);
+    check(checks_in_with("tok") && !fs.saw_foreign && stored_is(""),
+          "  drops the old token on the next boot, and never uses it");
+
     failed_drop("tok");
     ota_to(2, "tok");
     check(checks_in_with("tok") && !fs.saw_foreign && stored_is(""),
@@ -482,7 +486,7 @@ static void test_note_of_an_earlier_update(void)
     sota_update_t note;
     registered_board();
     ota_to(2, REG_A);
-    bool noted = sota_kv_get_blob("sota_upd_image", &note, sizeof(note));
+    bool noted = sota_kv_get_blob("sota_upd_image", &note, sizeof(note)) == SOTA_KV_FOUND;
     step();
     fake_server_offer(3, "dep-3");
     g_tokens[0] = "tok";
@@ -548,6 +552,11 @@ static void test_older_tokens(void)
     usb_flash("soto_dev_old");
     check(checks_in_with("soto_dev_next"),
           "a rebuild with the same token keeps a rotated one, also after a cut while storing");
+
+    registered_board();
+    fs.confirm_token = true;
+    step();
+    check(stored_is("soto_dev_1"), "a confirmed token from registering stays as it is");
 }
 
 static void test_rotated_token(void)
@@ -566,6 +575,8 @@ static void test_rotated_token(void)
     fs.reg_token = REG_A2;
     check(checks_in_with("soto_dev_next") && strcmp(fs.device_token, "soto_dev_next") == 0,
           "and used from the next check-in on");
+    check(fs.registrations == 3,
+          "  and it keeps its source: a new registration token still registers");
 
     registered_board();
     fs.rotate = true;
@@ -573,7 +584,7 @@ static void test_rotated_token(void)
     step();
     boot(SOTA_RST_POWERON);
     check(checks_in_with("soto_dev_next") && fs.registrations == 1,
-          "a rotated token keeps its source: the board does not register again");
+          "a board with a rotated token does not register again after a reboot");
     usb_flash(REG_A);
     check(stored_is("soto_dev_next"), "  nor lose it to a USB flash with the same token");
 
@@ -591,6 +602,12 @@ static void test_rotated_token(void)
     boot(SOTA_RST_POWERON);
     step();
     check(stored_is("") && fs.checks == 0, "a token with a control character is refused");
+
+    registered_board();
+    fs.rotate = true;
+    strcpy(fs.pending_token, "soto_dev_\\n1");
+    step();
+    check(stored_is("soto_dev_1"), "  also as a replacement, which leaves the stored one");
 }
 
 static void test_old_server(void)
@@ -1140,7 +1157,7 @@ int main(void)
     test_changed_token_ota();
     test_short_fingerprint();
     test_changed_token_usb();
-    test_update_after_failed_drop();
+    test_failed_drop();
     test_update_not_noted();
     test_confirmed_token_outlives_update();
     test_usb_of_rolled_back_update();

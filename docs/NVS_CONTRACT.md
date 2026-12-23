@@ -40,7 +40,12 @@ reporting the wrong build, or stuck in a trial. This file is the contract.
 - Strings are NUL-terminated NVS strings; `u8` and `u32` are NVS integers of
   that width. A key read with another type is treated as missing.
 - Anyone erasing the NVS partition or the `simpleota` namespace resets the
-  device to "no update yet": build 0, no trial, no reports.
+  device to "no update yet": the build its image declares (`image_build`,
+  else 0), no trial, no reports. It also loses the device's own token. With a
+  registration token compiled in, the device must register again, and the
+  server may want the owner's approval before it gives a new one. With any
+  other token compiled in, the device goes back to that one, which no longer
+  works if it was a device token that has been rotated since.
 
 ## Keys
 
@@ -170,7 +175,8 @@ of its old project. An image with a registration token uses it until it
 registers again. An image with a project or device token, or none, never
 registers, so the device stays on the old project. The older release leaves
 nothing by which the newer one could tell. Flash 1.3.0 or newer when moving
-a device to another project, or erase NVS.
+a device to another project, or erase NVS, which also loses the device's
+token (see [Where](#where)).
 
 **Limit:** an image flashed over USB into the slot of an unconfirmed update
 takes that update's place in the trial record, so its first boot can roll

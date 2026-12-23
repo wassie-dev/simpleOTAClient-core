@@ -339,8 +339,8 @@ static void note_trial(const sota_state_t *st, const char *image_id)
     if (!sota_state_save_update(&u)) SOTA_LOGW("update not noted");
 }
 
-/* Without the note, the next boot may drop a stored device token. The
- * update goes on without one. */
+/* Without the note, the next boot may drop a stored device token, so a
+ * device that has one refuses the update. Any other applies it unnoted. */
 bool sota_image_finish(void)
 {
     sota_engine_t *e = s_owner;

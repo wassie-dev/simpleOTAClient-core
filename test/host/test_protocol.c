@@ -428,6 +428,11 @@ static void test_register(void)
     strcpy(big + n + SOTA_DEVICE_TOKEN_MAX + 1, "\"}");
     check(sota_protocol_parse_register(big, &r) == SOTA_REGISTER_REFUSED,
           "  a token too long to store is no token");
+
+    check(sota_protocol_device_token_confirmed("{\"device_token_confirmed\":true}") &&
+              !sota_protocol_device_token_confirmed("{\"device_token_confirmed\":false}") &&
+              !sota_protocol_device_token_confirmed("{}"),
+          "a check response confirms the device token only when it says true");
 }
 
 int main(void)

@@ -392,7 +392,9 @@ esp_err_t simpleota_check_now(void);
 /**
  * Polling mode: check in, and keep any offer for simpleota_apply(). Sends
  * queued reports first, except during a trial. Registers first when the
- * device needs a token, at most once a minute while the server gives none.
+ * device needs a token: at most once a minute while the server answers
+ * without giving one, but at every call while it does not respond or
+ * answers 408, 429 or 5xx, so space the calls out.
  * @code
  * bool update = false;
  * if (simpleota_check(&update) == ESP_OK && update) simpleota_apply();

@@ -29,8 +29,9 @@ extern "C" {
 #define SOTA_REGISTRATION_TOKEN_PREFIX "soto_reg_"
 /** Prefix of a device token. */
 #define SOTA_DEVICE_TOKEN_PREFIX "soto_dev_"
-/** The shortest time between a registration the server answered without a
- *  new token and the next one, however often the application checks. */
+/** The shortest time from a registration that stored no new token to the
+ *  next one, however often the application checks. One that failed with a
+ *  result worth trying again soon (sota_http_transient()) starts no wait. */
 #define SOTA_REGISTER_HOLD_MS 60000u
 
 /** True for a token that can go into a header: not empty, and without
@@ -64,8 +65,7 @@ bool sota_token_finish_drop(sota_engine_t *e);
 bool sota_register_due(const sota_engine_t *e);
 
 /** The server may be asked now: the compiled-in token registers, the
- *  stored one is settled, and no answer without a token is younger than
- *  SOTA_REGISTER_HOLD_MS. */
+ *  stored one is settled, and no SOTA_REGISTER_HOLD_MS wait is running. */
 bool sota_register_allowed(const sota_engine_t *e);
 
 /** Register, and store the token the server answers with. Any other answer

@@ -34,19 +34,19 @@ static const char HASH_NEW[] = "222222222222222222222222222222222222222222222222
 static bool u8_is(const char *key, uint8_t want)
 {
     uint8_t v;
-    return sota_kv_get_u8(key, &v) && v == want;
+    return sota_kv_get_u8(key, &v) == SOTA_KV_FOUND && v == want;
 }
 
 static bool u32_is(const char *key, uint32_t want)
 {
     uint32_t v;
-    return sota_kv_get_u32(key, &v) && v == want;
+    return sota_kv_get_u32(key, &v) == SOTA_KV_FOUND && v == want;
 }
 
 static bool str_is(const char *key, const char *want)
 {
     char v[80];
-    return sota_kv_get_str(key, v, sizeof(v)) && strcmp(v, want) == 0;
+    return sota_kv_get_str(key, v, sizeof(v)) == SOTA_KV_FOUND && strcmp(v, want) == 0;
 }
 
 static sota_boot_outcome_t classify(const sota_state_t *st, uint32_t running)
@@ -153,8 +153,8 @@ static void test_old_releases_read_new_records(void)
     sota_outbox_push(&box, "confirmed", "", "dep-42", 42);
     sota_state_save_outbox(&box);
     sota_outbox_t raw;
-    check(sota_kv_get_blob("sota_outbox", &raw, sizeof(raw)) && raw.version == 1 &&
-              raw.count == 1 && strcmp(raw.reports[0].event, "confirmed") == 0,
+    check(sota_kv_get_blob("sota_outbox", &raw, sizeof(raw)) == SOTA_KV_FOUND &&
+              raw.version == 1 && raw.count == 1 && strcmp(raw.reports[0].event, "confirmed") == 0,
           "the outbox is one 212-byte blob");
 }
 
@@ -198,8 +198,8 @@ static void test_update_note(void)
     strcpy(u.to, "fedcba9876543210");
     uint8_t raw[40];
     check(sota_state_save_update(&u) && fake_kv_count() == keys + 1 &&
-              sota_kv_get_blob("sota_upd_image", raw, sizeof(raw)) && raw[0] == 42 &&
-              memcmp(raw + 4, u.from, 17) == 0 && memcmp(raw + 21, u.to, 17) == 0,
+              sota_kv_get_blob("sota_upd_image", raw, sizeof(raw)) == SOTA_KV_FOUND &&
+              raw[0] == 42 && memcmp(raw + 4, u.from, 17) == 0 && memcmp(raw + 21, u.to, 17) == 0,
           "an update's note: one 40-byte blob, sota_upd_image");
     sota_state_t st;
     sota_state_load(&st);
