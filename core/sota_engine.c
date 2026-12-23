@@ -52,7 +52,7 @@ static bool have_token(const char *compiled)
     if (compiled[0]) return sota_token_ok(compiled);
     sota_tokens_t stored;
     sota_state_load_tokens(&stored);
-    return stored.device[0] != '\0';
+    return stored.device[0] || stored.unreadable;
 }
 
 bool sota_engine_init(sota_engine_t *e, const sota_config_t *cfg)
@@ -210,17 +210,22 @@ static void send_reports(sota_engine_t *e)
     }
 }
 
-/* The record's update is accepted: queue its confirmed report and drop it. */
+/* The record's update is accepted: queue its confirmed report and drop it.
+ * While the token is unsettled the record stays for a later boot or check:
+ * it may be all that tells how the image got here. */
 static void accept_record(sota_engine_t *e)
 {
+    if (e->token_unsettled) return;
     queue_report(e, "confirmed", NULL, e->st.deployment, e->st.report_build);
     sota_state_drop_trial();
     sota_engine_reload(e);
 }
 
-/* The record ended in a rollback: report it and drop it. */
+/* The record ended in a rollback: report it and drop it, or keep it as
+ * accept_record() does. */
 static void report_rollback(sota_engine_t *e, const char *reason)
 {
+    if (e->token_unsettled) return;
     queue_report(e, "rolled_back", reason, e->st.deployment, e->st.report_build);
     sota_state_drop_trial();
     sota_engine_reload(e);
@@ -324,6 +329,7 @@ static bool image_flashed(const sota_state_t *st, const char *image_id)
  * image flashed during the trial is told from its rollback. */
 static void note_trial(const sota_state_t *st, const char *image_id)
 {
+    if (st->origin_unreadable) return;
     if (st->update.to[0] && st->update.build == st->report_build) return;
     sota_update_t u;
     memset(&u, 0, sizeof(u));
@@ -333,19 +339,20 @@ static void note_trial(const sota_state_t *st, const char *image_id)
     if (!sota_state_save_update(&u)) SOTA_LOGW("update not noted");
 }
 
-/* Without the note, the next boot may drop the stored device token. The
- * update goes on when that loses nothing. */
+/* Without the note, the next boot may drop a stored device token. The
+ * update goes on without one. */
 bool sota_image_finish(void)
 {
     sota_engine_t *e = s_owner;
     sota_update_t u;
     memset(&u, 0, sizeof(u));
-    if (!sota_image_close(u.to) || !sota_token_finish_drop(e)) return false;
+    if (!sota_image_close(u.to) || e->token_unsettled || !sota_token_finish_drop(e)) return false;
+    if (e->st.origin_unreadable) sota_engine_reload(e);
     u.build = e->offer.build;
     memcpy(u.from, e->st.image_id, sizeof(u.from));
-    if (u.to[0] && sota_state_save_update(&u)) return true;
+    if (u.to[0] && !e->st.origin_unreadable && sota_state_save_update(&u)) return true;
     SOTA_LOGW("update not noted");
-    return !sota_token_only_stored(e);
+    return !sota_token_stored(e);
 }
 
 /* Note the running image. One that changed with no update to account for
@@ -355,7 +362,9 @@ bool sota_image_finish(void)
 static void note_image(sota_engine_t *e, const sota_boot_info_t *info,
                        sota_boot_outcome_t outcome)
 {
-    if (!info->image_id[0] || !strcmp(info->image_id, e->st.image_id)) return;
+    if (e->token_unsettled || !info->image_id[0] || !strcmp(info->image_id, e->st.image_id)) {
+        return;
+    }
     bool token_settled = true;
     if (image_flashed(&e->st, info->image_id)) {
         token_settled = sota_token_image_flashed(e);
@@ -447,22 +456,32 @@ static void resolve_boot(sota_engine_t *e, const sota_boot_info_t *info)
     }
 }
 
+/* Runs again while the token is unsettled: the record is then as the boot
+ * found it, or its trial is running. */
+static void settle_boot(sota_engine_t *e)
+{
+    sota_boot_info_t info;
+    sota_boot_info(&info);
+    sota_engine_reload(e);
+    sota_token_load(e, info.image_id);
+    if (sota_engine_waiting) return;
+    if (e->in_trial) {
+        note_image(e, &info, SOTA_BOOT_TRIAL);
+        return;
+    }
+    sota_sys_wdt_quiesce();
+    resolve_boot(e, &info);
+    forget_update(e, &info);
+}
+
 void sota_engine_validate_boot(sota_engine_t *e)
 {
     if (e->validated || !running(e)) return;
     e->validated = true;
-    sota_engine_reload(e);
-    sota_state_load_tokens(&e->tokens);
     sota_sys_lock();
     sota_state_load_outbox(&e->outbox);
     sota_sys_unlock();
-    if (sota_engine_waiting) return;
-
-    sota_boot_info_t info;
-    sota_boot_info(&info);
-    sota_sys_wdt_quiesce();
-    resolve_boot(e, &info);
-    forget_update(e, &info);
+    settle_boot(e);
 }
 
 sota_confirm_result_t sota_engine_confirm(sota_engine_t *e)
@@ -478,8 +497,8 @@ sota_confirm_result_t sota_engine_confirm(sota_engine_t *e)
         return SOTA_CONFIRM_FAILED;
     }
     /* A power loss from here on no longer rolls back: the next boot queues
-     * the confirmed report. */
-    if (!sota_state_end_trial()) SOTA_LOGW("trial end not saved");
+     * the confirmed report. A write that fails once is tried again. */
+    if (!sota_state_end_trial() && !sota_state_end_trial()) SOTA_LOGW("trial end not saved");
     sota_sys_wdt_disarm();
     sota_sys_timer_stop(&e->timer);
     sota_sys_lock();
@@ -541,7 +560,10 @@ static int authenticate_and_check(sota_engine_t *e, char *resp, size_t cap,
         registered = sota_register(e, resp, cap, retry_after_s);
         sota_engine_service(e);
     }
-    if (!sota_token_bearer(e)) return registered ? registered : HTTP_UNAUTHORIZED;
+    if (!sota_token_bearer(e)) {
+        if (e->token_unsettled) return -1; /* storage may answer soon */
+        return registered ? registered : HTTP_UNAUTHORIZED;
+    }
     /* During a trial the reports wait too. */
     if (!e->in_trial) send_reports(e);
     int status = check_in(e, resp, cap, retry_after_s);
@@ -559,6 +581,7 @@ bool sota_engine_check(sota_engine_t *e)
 {
     if (!running(e)) return false;
     sota_engine_validate_boot(e);
+    if (e->token_unsettled) settle_boot(e);
     sota_engine_clear_offer(e);
     e->last_check_ok = false;
 

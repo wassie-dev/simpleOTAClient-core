@@ -188,8 +188,8 @@ typedef enum {
  *   Content-Length).
  * - `checksum_mismatch`: the download did not match its SHA-256.
  * - `update_end_failed`: the image failed ESP-IDF's check, the boot slot
- *   could not be switched, or NVS failed on a device whose stored token is
- *   not the compiled-in one.
+ *   could not be switched, or NVS failed on a device that has, or may have,
+ *   a stored token.
  * - `state_save_failed`: the trial record could not be saved.
  *
  * `reason` for SIMPLEOTA_EVENT_ROLLING_BACK: `confirm_timeout`, or the reset

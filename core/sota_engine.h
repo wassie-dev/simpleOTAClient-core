@@ -88,6 +88,9 @@ typedef struct sota_engine {
 
     sota_state_t st;            /**< As stored, kept current. */
     sota_tokens_t tokens;       /**< The device's own token, as stored. */
+    bool token_unsettled;       /**< Storage could not say whether a device token is
+                                     stored for the running image. None is used,
+                                     stored or dropped until it can. */
     bool token_undropped;       /**< A dropped token is still in storage. */
     bool token_rejected;        /**< The stored token's last answer was a 401. */
     bool register_held;         /**< The last registration was answered without a new token, */

@@ -61,11 +61,6 @@ bool sota_token_stored(const sota_engine_t *e)
     return e->tokens.device[0] != '\0';
 }
 
-bool sota_token_only_stored(const sota_engine_t *e)
-{
-    return sota_token_stored(e) && strcmp(e->tokens.device, e->cfg.token) != 0;
-}
-
 const char *sota_token_bearer(const sota_engine_t *e)
 {
     if (sota_token_stored(e)) return e->tokens.device;
@@ -111,6 +106,17 @@ static bool store_from_compiled(sota_engine_t *e, const char *token)
     return store_token(e, token, source);
 }
 
+void sota_token_load(sota_engine_t *e, const char *image_id)
+{
+    sota_state_load_tokens(&e->tokens);
+    bool new_image = image_id[0] && strcmp(image_id, e->st.image_id) != 0;
+    e->token_unsettled = e->tokens.unreadable ||
+                         (sota_token_stored(e) && new_image && e->st.origin_unreadable);
+    if (!e->token_unsettled) return;
+    SOTA_LOGW("storage cannot be read; not using a stored token");
+    memset(&e->tokens, 0, sizeof(e->tokens));
+}
+
 bool sota_token_image_flashed(sota_engine_t *e)
 {
     /* An image without a token names no project to move to. */
@@ -129,8 +135,9 @@ bool sota_token_finish_drop(sota_engine_t *e)
 
 bool sota_register_allowed(const sota_engine_t *e)
 {
-    return registers(e) && !(e->register_held && sota_sys_now_ms() - e->register_answered_ms <
-                                                     SOTA_REGISTER_HOLD_MS);
+    return registers(e) && !e->token_unsettled &&
+           !(e->register_held &&
+             sota_sys_now_ms() - e->register_answered_ms < SOTA_REGISTER_HOLD_MS);
 }
 
 bool sota_register_due(const sota_engine_t *e)
@@ -198,7 +205,7 @@ void sota_token_check_answered(sota_engine_t *e, const char *resp)
 {
     bool compiled = !sota_token_stored(e) && has_prefix(e->cfg.token, SOTA_DEVICE_TOKEN_PREFIX);
     /* A trial may still roll back to an image with another token. */
-    if (e->in_trial || (!compiled && !sota_token_stored(e))) return;
+    if (e->in_trial || e->token_unsettled || (!compiled && !sota_token_stored(e))) return;
     if (source_missing(e)) set_source_to_compiled(e);
 
     char next[SOTA_DEVICE_TOKEN_MAX + 1];

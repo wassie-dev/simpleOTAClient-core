@@ -89,12 +89,15 @@ typedef struct {
     char rb_reason[24];    /**< sota_rb_reason, empty when missing. */
     char image_id[SOTA_IMAGE_ID_CAP]; /**< sota_image */
     sota_update_t update;  /**< sota_upd_image */
+    bool origin_unreadable; /**< Storage failed to read a key that tells how the
+                                 running image got here. */
 } sota_state_t;
 
 /** The stored device token and where it came from. Empty when missing. */
 typedef struct {
     char device[SOTA_DEVICE_TOKEN_MAX + 1]; /**< sota_dev_tok */
     char source[SOTA_HASH_HEX_LEN + 1];     /**< sota_tok_src */
+    bool unreadable; /**< Storage failed to read one of them. */
 } sota_tokens_t;
 
 /** Load the state. A missing key, or a string too long for its field,

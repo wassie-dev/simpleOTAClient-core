@@ -85,12 +85,8 @@ a state the next boot resolves to a known image and identity.
 
 **Noting an update:** `sota_upd_image`, once the image is written and before
 anything below. When that write fails, or the image's fingerprint cannot be
-read, a device whose `sota_dev_tok` is not the token compiled into the
-running firmware does not apply the update. Any other device applies it
-without a note. If the writes that follow fail too, or a power cut comes
-between them, the next boot can take the new image for a flashed one. It then
-drops a `sota_dev_tok` equal to the old image's compiled-in token when the
-new image carries another token, and uses or registers with that one.
+read, a device with a stored `sota_dev_tok` does not apply the update, and
+any other device applies it without a note.
 
 **Staging an update** (before the boot slot switches):
 
@@ -146,6 +142,16 @@ image not noted and the next boot finishes the drop. An erase that fails
 leaves the token unused, and is tried again on the next boot and before an
 update is applied, which fails while the token is still there. No other path
 erases them: not an update, a trial, a rollback, or a 401 from the server.
+
+**A failed read** is not a missing key. When `sota_dev_tok` or `sota_tok_src`
+cannot be read, or a token is stored and the running image is not known to be
+the one in `sota_image` while `sota_image`, `sota_upd_image`, `sota_trial`,
+`sota_conf_pend` or `sota_fail_build` cannot be read, the device does not
+decide. It writes neither token key nor `sota_image`, applies no update and
+does not register. A trial runs and ends as always, but its report is queued,
+and its record erased, only once the keys can be read. The device checks in
+with a compiled-in project or device token, if any. It reads the keys again at
+each check, and on the next boot.
 
 **Telling an update from a flash:** the running image came from an update
 when it is `sota_upd_image`'s `to` and `sota_image` is its `from`, or, while

@@ -26,6 +26,9 @@ void fake_kv_fail_nth(int n);
  *  fake_kv_power_on(). The device keeps running and can switch slots. */
 void fake_kv_fail_from(int n);
 
+/** Reads of this key fail until this is called with NULL. */
+void fake_kv_unreadable(const char *key);
+
 /** Called, instead of failing, by the first write the cut stops; it does
  *  not return (the host tests longjmp out, as a power cut stops the code).
  *  NULL to fail the write instead. */

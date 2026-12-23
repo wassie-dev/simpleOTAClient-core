@@ -44,9 +44,9 @@ const char *sota_token_bearer(const sota_engine_t *e);
 /** The device token is stored, rather than only compiled in. */
 bool sota_token_stored(const sota_engine_t *e);
 
-/** The device token is stored, and the firmware does not carry the same
- *  one: dropped, it would be lost. */
-bool sota_token_only_stored(const sota_engine_t *e);
+/** Load the stored token for the running image. Unless storage can say that
+ *  it is this image's, it is withheld (token_unsettled). */
+void sota_token_load(sota_engine_t *e, const char *image_id);
 
 /** The running image arrived another way than an update: drop the stored
  *  token when the compiled-in one is not the one it came from. False when
@@ -63,8 +63,9 @@ bool sota_token_finish_drop(sota_engine_t *e);
  *  token may still work does not spend a request on it. */
 bool sota_register_due(const sota_engine_t *e);
 
-/** The server may be asked now: the compiled-in token registers, and no
- *  answer without a token is younger than SOTA_REGISTER_HOLD_MS. */
+/** The server may be asked now: the compiled-in token registers, the
+ *  stored one is settled, and no answer without a token is younger than
+ *  SOTA_REGISTER_HOLD_MS. */
 bool sota_register_allowed(const sota_engine_t *e);
 
 /** Register, and store the token the server answers with. Any other answer

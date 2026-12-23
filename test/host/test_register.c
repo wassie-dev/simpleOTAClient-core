@@ -382,42 +382,65 @@ static void tokenless_board(void)
     usb_flash(NULL);
 }
 
-/* An update that cannot be noted installs unless a stored token could be
- * lost with it. */
+/* An update that cannot be noted installs only where no token is stored.
+ * The new image carries another token than the old one. */
 static void test_update_not_noted(void)
 {
     static const struct {
         void (*board)(void);
         const char *stored;
-        bool installs;
         const char *msg;
     } cases[] = {
-        {compiled_token_board, "", true,
-         "an update that cannot be noted installs with no stored token"},
-        {confirmed_board, "soto_dev_old", true,
-         "  and when the stored token is the compiled-in one"},
-        {registered_board, "soto_dev_1", false, "  but not over a token from registering"},
-        {rotated_board, "soto_dev_next", false, "  nor over a rotated one"},
-        {tokenless_board, "soto_dev_1", false, "  nor when no token is compiled in"},
+        {compiled_token_board, "", "an update that cannot be noted installs with no stored token"},
+        {confirmed_board, "soto_dev_old", "  but not over a stored copy of the compiled-in one"},
+        {registered_board, "soto_dev_1", "  nor over a token from registering"},
+        {rotated_board, "soto_dev_next", "  nor over a rotated one"},
+        {tokenless_board, "soto_dev_1", "  nor when no token is compiled in"},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        bool installs = !cases[i].stored[0];
         bool ok = true;
         for (int fault = 0; fault < 3; ++fault) {
             cases[i].board();
             ok = ok && stored_is(cases[i].stored);
             g_e.cfg.rollback = g_cfg.rollback = false;
             fake_server_offer(2, "dep");
+            g_tokens[1] = "tok";
             if (fault == 0) fake_kv_fail_nth(0);
             if (fault == 1) fake_kv_fail_from(0);
             fw.no_id = fault == 2;
             int jump = step();
             fake_kv_power_on();
             boot(SOTA_RST_SW);
-            ok = ok && jump == (cases[i].installs ? FAKE_JUMP_RESTART : 0) &&
-                 fw.running == cases[i].installs && stored_is(cases[i].stored);
+            ok = ok && jump == (installs ? FAKE_JUMP_RESTART : 0) && fw.running == installs &&
+                 stored_is(cases[i].stored);
         }
         check(ok, cases[i].msg);
     }
+}
+
+/* The stored token is the old image's compiled-in one, the new image
+ * carries another, the note fails and the power is cut n writes later. */
+static void test_confirmed_token_outlives_update(void)
+{
+    static const char *const compiled[] = {"tok", REG_A, NULL};
+    bool ok = true;
+    for (int i = 0; i < 3; ++i) {
+        for (int n = 0; n < 8; ++n) {
+            confirmed_board();
+            g_e.cfg.rollback = g_cfg.rollback = false;
+            fake_server_offer(2, "dep");
+            g_tokens[1] = compiled[i];
+            fake_kv_fail_nth(0);
+            fake_kv_cut_after(n);
+            step();
+            fake_kv_power_on();
+            fs.offer_build = 0;
+            boot(SOTA_RST_POWERON);
+            ok = ok && stored_is("soto_dev_old") && checks_in_with("soto_dev_old");
+        }
+    }
+    check(ok, "a confirmed token outlives an update to another token, cut after a failed note");
 }
 
 /* The image of a rolled-back update, flashed over USB later. */
@@ -692,6 +715,189 @@ static void test_timeout_between_requests(void)
     fs.on_request = NULL;
 }
 
+/* ---- failed reads -------------------------------------------------------- */
+
+static const char *const k_keys[] = {
+    "sota_dev_tok", "sota_tok_src", "sota_image", "sota_upd_image", "sota_trial",
+    "sota_conf_pend", "sota_fail_build", "sota_fail_dep", "sota_build", "sota_new_part",
+    "sota_prev_part", "sota_staged",
+};
+#define KEYS (sizeof(k_keys) / sizeof(k_keys[0]))
+
+typedef enum {
+    READ_OTA,
+    READ_OTA_NO_ROLLBACK,
+    READ_OTA_BY_OLDER,
+    READ_OTA_BY_OLDER_NO_ROLLBACK,
+    READ_OTA_ROLLED_BACK,
+    READ_OTA_THEN_ANOTHER,
+    READ_USB_SAME_TOKEN,
+    READ_USB,
+    READ_USB_OVER_UPDATE,
+} read_case_t;
+
+/* A boot with this key unreadable (NULL: none), and two check-ins, by which
+ * it can be read again or not. */
+static void boot_reading(const char *key, bool recovers)
+{
+    fake_kv_unreadable(key);
+    boot(SOTA_RST_POWERON);
+    if (recovers) fake_kv_unreadable(NULL);
+    for (int i = 0; i < 2; ++i) {
+        if (step()) boot(SOTA_RST_SW);
+    }
+    fake_kv_unreadable(NULL);
+}
+
+/* Whether a key that cannot be read on boot bad_boot after a change of
+ * image leaves the board with the right token. */
+static bool settles(read_case_t what, const char *compiled, const char *key, int bad_boot,
+                    bool recovers)
+{
+    bool usb = what >= READ_USB;
+    registered_board();
+    if (what == READ_OTA_NO_ROLLBACK || what == READ_OTA_BY_OLDER_NO_ROLLBACK) {
+        g_e.cfg.rollback = g_cfg.rollback = false;
+    }
+    if (what == READ_USB_SAME_TOKEN) {
+        usb_flash_slot(0, REG_A);
+    } else if (what != READ_USB) {
+        fake_server_offer(2, "dep");
+        g_tokens[1] = compiled;
+        step();
+        fs.offer_build = 0;
+    }
+    if (what == READ_OTA_BY_OLDER || what == READ_OTA_BY_OLDER_NO_ROLLBACK) {
+        sota_kv_erase("sota_upd_image");
+    }
+    if (what == READ_OTA_ROLLED_BACK) {
+        boot(SOTA_RST_SW);
+        sota_engine_timeout_fired(&g_e);
+        run(act_step);
+        g_tokens[0] = compiled; /* the previous image was an update too */
+    }
+    if (what == READ_OTA_THEN_ANOTHER) fake_server_offer(3, "dep-3");
+    if (usb) {
+        usb_flash_slot(0, compiled);
+        fs.foreign_token = "soto_dev_1";
+        fs.device_token[0] = '\0';
+        fs.reg_token = REG_B;
+    }
+    for (int i = 0; i < 4; ++i) {
+        boot_reading(i == bad_boot ? key : NULL, recovers);
+        if (!usb && !stored_is("soto_dev_1")) return false;
+    }
+    if (!usb) return checks_in_with("soto_dev_1");
+    const char *own = strcmp(compiled, REG_B) == 0 ? "soto_dev_2" : "tok";
+    return !fs.saw_foreign && checks_in_with(own) && !stored_is("soto_dev_1");
+}
+
+static void test_unreadable_key(read_case_t what, const char *msg)
+{
+    static const char *const compiled[] = {"tok", REG_B};
+    int bad = 0;
+    for (int i = 0; i < 2; ++i) {
+        for (size_t k = 0; k < KEYS; ++k) {
+            for (int b = 0; b < 6; ++b) {
+                if (settles(what, compiled[i], k_keys[k], b / 2, b & 1) || bad++) continue;
+                printf("      %s on boot %d, to %s\n", k_keys[k], b / 2, compiled[i]);
+            }
+        }
+    }
+    check(bad == 0, msg);
+}
+
+static void test_unreadable_token(void)
+{
+    registered_board();
+    fake_kv_unreadable("sota_dev_tok");
+    boot(SOTA_RST_POWERON);
+    int checks = fs.checks;
+    step();
+    check(fs.checks == checks && fs.registrations == 1 && g_wait == 30,
+          "a board that cannot read its token does not register again, and retries soon");
+    fake_kv_unreadable(NULL);
+    check(checks_in_with("soto_dev_1") && fs.registrations == 1, "  and uses it once it can");
+
+    registered_board();
+    fake_server_offer(2, "dep");
+    g_tokens[1] = REG_B;
+    step();
+    fake_kv_unreadable("sota_image");
+    boot(SOTA_RST_SW);
+    step();
+    check(g_e.in_trial && fs.registrations == 1, "  a trial waits for its token as well");
+    fake_kv_unreadable(NULL);
+    check(checks_in_with("soto_dev_1") && !g_e.in_trial, "  and confirms with it");
+
+    registered_board();
+    usb_flash(NULL);
+    fake_kv_unreadable("sota_dev_tok");
+    boot(SOTA_RST_POWERON);
+    fake_kv_unreadable(NULL);
+    check(g_init_ok && checks_in_with("soto_dev_1"),
+          "  also with no token compiled in: a failed read does not fail init");
+
+    rotated_board();
+    g_e.cfg.rollback = g_cfg.rollback = false;
+    fs.rotate = false;
+    fake_kv_unreadable("sota_dev_tok");
+    boot(SOTA_RST_POWERON);
+    strcpy(fs.device_token, "soto_dev_old"); /* the server takes the compiled-in one */
+    step();
+    fake_kv_unreadable(NULL);
+    check(g_e.last_check_ok && stored_is("soto_dev_next"),
+          "a confirmed compiled-in token does not replace a stored one that cannot be read");
+    fake_kv_unreadable("sota_dev_tok");
+    fake_server_offer(2, "dep");
+    g_tokens[1] = "tok";
+    fake_kv_fail_from(0);
+    int jump = step();
+    fake_kv_power_on();
+    fake_kv_unreadable(NULL);
+    boot(SOTA_RST_POWERON);
+    check(jump == 0 && fw.running == 0 && stored_is("soto_dev_next"),
+          "an update is refused while a stored token cannot be read");
+}
+
+/* A board registers in a trial whose first boot could not read a key. */
+static void test_usb_after_failed_read_in_trial(void)
+{
+    new_board("tok");
+    boot(SOTA_RST_POWERON);
+    fake_server_offer(2, "dep");
+    g_tokens[1] = REG_A;
+    step();
+    fs.offer_build = 0;
+    g_cfg.auto_confirm = false;
+    fake_kv_unreadable("sota_fail_build");
+    boot(SOTA_RST_SW);
+    fake_kv_unreadable(NULL);
+    step();
+    check(g_e.in_trial && stored_is("soto_dev_1"), "a trial registers after a failed read");
+    fs.foreign_token = "soto_dev_1";
+    usb_flash("soto_proj_b");
+    step();
+    check(!fs.saw_foreign && stored_is(""), "  and a USB flash during it still drops the token");
+}
+
+/* The running image's key fails once more, after the boot has settled. */
+static void test_unreadable_image_before_update(void)
+{
+    registered_board();
+    fake_server_offer(2, "dep");
+    g_tokens[1] = "tok";
+    fake_kv_unreadable("sota_image");
+    sota_engine_reload(&g_e);
+    check(step() == 0 && fw.boot == 0,
+          "an update is refused when it cannot name the image it replaces");
+    sota_engine_reload(&g_e);
+    fake_kv_unreadable(NULL);
+    check(step() == FAKE_JUMP_RESTART, "  and installs once it can");
+    boot(SOTA_RST_SW);
+    check(checks_in_with("soto_dev_1"), "  keeping the token");
+}
+
 /* ---- power cuts ---------------------------------------------------------- */
 
 /* Boot and step through power cuts until the board has checked in with a
@@ -843,6 +1049,7 @@ int main(void)
     test_changed_token_usb();
     test_update_after_failed_drop();
     test_update_not_noted();
+    test_confirmed_token_outlives_update();
     test_usb_of_rolled_back_update();
     test_wake_before_update_boots();
     test_note_of_an_earlier_update();
@@ -853,6 +1060,18 @@ int main(void)
     test_usb_during_trial();
     test_trial();
     test_timeout_between_requests();
+    test_unreadable_token();
+    test_usb_after_failed_read_in_trial();
+    test_unreadable_image_before_update();
+    test_unreadable_key(READ_OTA, "a failed read after an update keeps the token");
+    test_unreadable_key(READ_OTA_NO_ROLLBACK, "  also without rollback");
+    test_unreadable_key(READ_OTA_BY_OLDER, "  also when an older release installed it");
+    test_unreadable_key(READ_OTA_BY_OLDER_NO_ROLLBACK, "  also both");
+    test_unreadable_key(READ_OTA_ROLLED_BACK, "  also after it rolled back");
+    test_unreadable_key(READ_OTA_THEN_ANOTHER, "  also with another update offered");
+    test_unreadable_key(READ_USB_SAME_TOKEN, "  also after a USB flash with the same token");
+    test_unreadable_key(READ_USB, "a failed read after a USB flash never revives the old token");
+    test_unreadable_key(READ_USB_OVER_UPDATE, "  also over an update that has not booted");
     test_update_keeps_token(false, false, "faults in an update without rollback keep the token");
     test_update_keeps_token(true, false, "faults in an update that confirms keep the token");
     test_update_keeps_token(true, true, "faults in an update that rolls back keep the token");

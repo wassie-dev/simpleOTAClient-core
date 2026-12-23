@@ -5,8 +5,8 @@
 API 1.3: additions only. A project token compiled into the firmware works as
 in 1.2. A compiled-in device token does until the server confirms or replaces
 it. The device then stores its token and keeps using the stored one, also
-after an update to an image with another token. Once the stored token is not
-the compiled-in one, an update that cannot be noted in NVS fails.
+after an update to an image with another token. Once a token is stored, an
+update that cannot be noted in NVS fails.
 
 ### Added
 
@@ -35,14 +35,19 @@ the compiled-in one, an update that cannot be noted in NVS fails.
 - Three new NVS keys: `sota_dev_tok`, `sota_tok_src`, and `sota_upd_image`,
   which notes each update before its slot can boot, so that an image flashed
   over USB is told from an update, during a trial too. An update that cannot
-  be noted fails with `update_end_failed` on a device whose stored token is
-  not the compiled-in one, and installs on any other. Earlier releases ignore
-  the keys: see `docs/NVS_CONTRACT.md`, also for a limit when an older
-  release is flashed for another project.
+  be noted fails with `update_end_failed` on a device with a stored token,
+  and installs on any other. Earlier releases ignore the keys: see
+  `docs/NVS_CONTRACT.md`, also for a limit when an older release is flashed
+  for another project.
+- A failed NVS read is told from a missing key. While the device cannot read
+  whether it has a token of its own, or whose it is, it uses a compiled-in
+  project or device token, does not register, and updates fail with
+  `update_end_failed`. It reads again at each check.
 
-Ports: `sota_image_finish()` is now the engine's, and ports implement
-`sota_image_close()` in its place, which also gives the written image's
-fingerprint.
+Ports: the `sota_kv.h` reads return `sota_kv_read_t`, which tells a missing
+value from one that storage failed to read. `sota_image_finish()` is now the
+engine's, and ports implement `sota_image_close()` in its place, which also
+gives the written image's fingerprint.
 
 ## 1.2.0 (2026-11-20)
 

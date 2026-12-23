@@ -16,3 +16,4 @@ build/
 test/host/test_unsigned
 test/host/test_init_trust_unsigned
 test/host/test_image_ota
+test/host/test_kv_nvs
