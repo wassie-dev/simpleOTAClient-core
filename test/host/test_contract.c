@@ -158,11 +158,38 @@ static void test_old_releases_read_new_records(void)
           "the outbox is one 212-byte blob");
 }
 
+static void test_token_keys(void)
+{
+    static const char token[] = "soto_dev_0123456789012345678901234567890123456789012";
+    fake_kv_reset();
+    write_arduino_060_trial();
+    sota_state_t before, after;
+    memset(&before, 0, sizeof(before));
+    memset(&after, 0, sizeof(after));
+    sota_state_load(&before);
+    size_t keys = fake_kv_count();
+    check(sota_state_save_device_token(token, HASH_OLD) && str_is("sota_dev_tok", token) &&
+              str_is("sota_tok_src", HASH_OLD) && fake_kv_count() == keys + 2,
+          "a device token: sota_dev_tok and sota_tok_src, both strings");
+    sota_state_load(&after);
+    check(memcmp(&before, &after, sizeof(before)) == 0, "  no key an older release reads changes");
+    sota_state_drop_trial();
+    sota_tokens_t t;
+    sota_state_load_tokens(&t);
+    check(strcmp(t.device, token) == 0,
+          "  and the end of a trial, which every release has, keeps it");
+
+    check(sota_state_drop_device_token() && !str_is("sota_dev_tok", token) &&
+              !str_is("sota_tok_src", HASH_OLD),
+          "a dropped token leaves neither");
+}
+
 int main(void)
 {
     test_values();
     test_reads_old_records();
     test_old_releases_read_new_records();
+    test_token_keys();
     if (g_failures) {
         printf("\n%d contract check(s) failed\n", g_failures);
         return 1;

@@ -14,6 +14,7 @@
 #include "sota_manifest.h"
 #include "sota_net.h"
 #include "sota_sys.h"
+#include "sota_token.h"
 #include "sota_trial.h"
 #include "sota_url.h"
 #include "sota_wdt_calc.h"
@@ -23,19 +24,9 @@
 #define OFFER_URL_CAP 2048u
 #define STATUS_BODY_CAP 384u
 #define RETRY_DELAY_MS 2000u
+#define HTTP_UNAUTHORIZED 401
 
 bool sota_engine_waiting;
-
-/* No control characters: the token goes into a header. */
-static bool token_ok(const char *t)
-{
-    if (!t || !t[0]) return false;
-    for (; *t; ++t) {
-        unsigned char c = (unsigned char)*t;
-        if (c < 0x20u || c == 0x7fu) return false;
-    }
-    return true;
-}
 
 static uint32_t clamp(uint32_t v, uint32_t lo, uint32_t hi)
 {
@@ -54,6 +45,15 @@ static bool running(const sota_engine_t *e)
     return e == s_owner;
 }
 
+/* An update may carry no token: the stored one is then all there is. */
+static bool have_token(const char *compiled)
+{
+    if (compiled[0]) return sota_token_ok(compiled);
+    sota_tokens_t stored;
+    sota_state_load_tokens(&stored);
+    return stored.device[0] != '\0';
+}
+
 bool sota_engine_init(sota_engine_t *e, const sota_config_t *cfg)
 {
     memset(e, 0, sizeof(*e));
@@ -63,6 +63,7 @@ bool sota_engine_init(sota_engine_t *e, const sota_config_t *cfg)
     }
     e->cfg = *cfg;
     sota_outbox_init(&e->outbox);
+    if (!e->cfg.token) e->cfg.token = "";
     if (!e->cfg.server_url) e->cfg.server_url = SOTA_DEFAULT_SERVER_URL;
     if (!e->cfg.check_interval_s) e->cfg.check_interval_s = SOTA_DEFAULT_CHECK_INTERVAL_S;
     if (!e->cfg.confirm_timeout_s) e->cfg.confirm_timeout_s = SOTA_DEFAULT_CONFIRM_TIMEOUT_S;
@@ -70,7 +71,7 @@ bool sota_engine_init(sota_engine_t *e, const sota_config_t *cfg)
      * 24 h is a bug, not a configuration. */
     e->cfg.confirm_timeout_s = clamp(e->cfg.confirm_timeout_s, 10u, 86400u);
     if (!e->cfg.http_timeout_ms) e->cfg.http_timeout_ms = SOTA_DEFAULT_HTTP_TIMEOUT_MS;
-    if (!token_ok(e->cfg.token) || sota_validate_server_url(e->cfg.server_url) != SOTA_URL_OK ||
+    if (!have_token(e->cfg.token) || sota_validate_server_url(e->cfg.server_url) != SOTA_URL_OK ||
         (e->cfg.project_id && !sota_manifest_field_ok(e->cfg.project_id))) {
         return false;
     }
@@ -110,16 +111,15 @@ void sota_engine_clear_offer(sota_engine_t *e)
 
 /* One attempt during a trial: the confirm timeout's rollback may be
  * waiting behind this request, and the watchdog margin covers one. */
-static int post(sota_engine_t *e, const char *path, const char *body, char *resp, size_t cap,
-                uint32_t *retry_after_s)
+int sota_engine_post(sota_engine_t *e, const char *token, const char *path, const char *body,
+                     char *resp, size_t cap, uint32_t *retry_after_s)
 {
     char url[SOTA_SERVER_URL_MAX_LEN + 32u];
     if (!sota_build_api_url(e->cfg.server_url, path, url, sizeof(url))) return -1;
     int attempts = e->in_trial ? 1 : 2;
     for (int i = 0; i < attempts; ++i) {
         if (i) sota_sys_sleep_ms(RETRY_DELAY_MS);
-        int status = sota_net_post(e->cfg.user, url, e->cfg.token, body, resp, cap,
-                                   retry_after_s);
+        int status = sota_net_post(e->cfg.user, url, token, body, resp, cap, retry_after_s);
         if (status <= 0) continue;
         if ((status == 401 || status == 403) && !e->auth_warned) {
             e->auth_warned = true;
@@ -128,6 +128,18 @@ static int post(sota_engine_t *e, const char *path, const char *body, char *resp
         return status;
     }
     return -1;
+}
+
+/* Post as the device. Without a token to do it with, the answer is the
+ * one the server would give. */
+static int post(sota_engine_t *e, const char *path, const char *body, char *resp, size_t cap,
+                uint32_t *retry_after_s)
+{
+    const char *token = sota_token_bearer(e);
+    if (!token) return HTTP_UNAUTHORIZED;
+    int status = sota_engine_post(e, token, path, body, resp, cap, retry_after_s);
+    if (status > 0) e->token_rejected = sota_token_stored(e) && status == HTTP_UNAUTHORIZED;
+    return status;
 }
 
 int sota_engine_post_status(sota_engine_t *e, const char *event, const char *reason,
@@ -159,6 +171,12 @@ static void queue_report(sota_engine_t *e, const char *event, const char *reason
     if (!queued) SOTA_LOGW("%s report has no deployment; dropped", event);
 }
 
+/* A report waits while the device has no token the server takes. */
+static bool can_report(const sota_engine_t *e)
+{
+    return sota_token_bearer(e) && !e->token_rejected;
+}
+
 /* The lock is not held while posting: the report is copied out, and popped
  * only when a report queued meanwhile has not pushed it out already. */
 static void send_reports(sota_engine_t *e)
@@ -173,6 +191,7 @@ static void send_reports(sota_engine_t *e)
 
         int status = sota_engine_post_status(e, r.event, r.reason[0] ? r.reason : NULL,
                                              r.deployment, r.build);
+        if (!can_report(e)) return;
         if (!sota_report_delivered(status)) {
             e->report_failures++;
             return;
@@ -290,13 +309,16 @@ static void note_image(sota_engine_t *e, const sota_boot_info_t *info,
                        sota_boot_outcome_t outcome)
 {
     if (!info->image_id[0] || !strcmp(info->image_id, e->st.image_id)) return;
+    bool token_settled = true;
     if (outcome == SOTA_BOOT_NONE && !e->st.conf_pend) {
+        token_settled = sota_token_image_flashed(e);
         sota_identity_t id = {e->cfg.image_build, "", ""};
         SOTA_LOGW("running an image SimpleOTA did not install; reporting build %u",
                   (unsigned)id.build);
         sota_state_set_identity(&id);
     }
-    sota_state_set_image_id(info->image_id);
+    /* Not noted, the image is seen as new again on the next boot. */
+    if (token_settled) sota_state_set_image_id(info->image_id);
     sota_engine_reload(e);
 }
 
@@ -305,6 +327,7 @@ void sota_engine_validate_boot(sota_engine_t *e)
     if (e->validated || !running(e)) return;
     e->validated = true;
     sota_engine_reload(e);
+    sota_state_load_tokens(&e->tokens);
     sota_sys_lock();
     sota_state_load_outbox(&e->outbox);
     sota_sys_unlock();
@@ -421,13 +444,50 @@ void sota_engine_service(sota_engine_t *e)
  * Check-in
  * ------------------------------------------------------------------------- */
 
+static int check_in(sota_engine_t *e, char *resp, size_t cap, uint32_t *retry_after_s)
+{
+    const char *labels = e->cfg.device.labels_json;
+    size_t body_cap = CHECK_BODY_CAP + (labels ? strlen(labels) : 0);
+    const char *version = e->cfg.version_label ? e->cfg.version_label : e->st.live.version;
+    char *body = (char *)malloc(body_cap);
+    int status = -1;
+    if (body && sota_protocol_check_body(&e->cfg.device, &e->st.live, version, e->in_trial, body,
+                                         body_cap)) {
+        status = post(e, SOTA_PATH_CHECK, body, resp, cap, retry_after_s);
+    }
+    free(body);
+    return status;
+}
+
+/* Register if needed and check in. A stored token the server refuses is
+ * kept, and one registration tries to replace it. The confirm timeout is
+ * served between any two requests, so its rollback waits for one at most. */
+static int authenticate_and_check(sota_engine_t *e, char *resp, size_t cap,
+                                  uint32_t *retry_after_s)
+{
+    int registered = 0;
+    if (sota_register_due(e)) {
+        registered = sota_register(e, resp, cap, retry_after_s);
+        sota_engine_service(e);
+    }
+    if (!sota_token_bearer(e)) return registered ? registered : HTTP_UNAUTHORIZED;
+    /* During a trial the reports wait too. */
+    if (!e->in_trial) send_reports(e);
+    int status = check_in(e, resp, cap, retry_after_s);
+    if (status != HTTP_UNAUTHORIZED || !sota_token_stored(e) || !sota_register_allowed(e)) {
+        return status;
+    }
+    sota_engine_service(e);
+    registered = sota_register(e, resp, cap, retry_after_s);
+    if (e->token_rejected) return sota_http_transient(registered) ? registered : status;
+    sota_engine_service(e);
+    return check_in(e, resp, cap, retry_after_s);
+}
+
 bool sota_engine_check(sota_engine_t *e)
 {
     if (!running(e)) return false;
     sota_engine_validate_boot(e);
-    /* During a trial the reports wait, so the check-in is the only request
-     * the confirm timeout can wait behind. */
-    if (!e->in_trial) send_reports(e);
     sota_engine_clear_offer(e);
     e->last_check_ok = false;
 
@@ -435,19 +495,11 @@ bool sota_engine_check(sota_engine_t *e)
     if (labels && labels[0] && !sota_json_is_object(labels)) {
         SOTA_LOGW("labels are not a JSON object; checking in without them");
     }
-    size_t body_cap = CHECK_BODY_CAP + (labels ? strlen(labels) : 0);
-    const char *version = e->cfg.version_label ? e->cfg.version_label : e->st.live.version;
-    char *body = (char *)malloc(body_cap);
     char *resp = (char *)malloc(CHECK_RESP_CAP);
-    int status = -1;
     uint32_t retry_after_s = 0;
-    if (body && resp &&
-        sota_protocol_check_body(&e->cfg.device, &e->st.live, version, body, body_cap)) {
-        status = post(e, SOTA_PATH_CHECK, body, resp, CHECK_RESP_CAP, &retry_after_s);
-    }
-    free(body);
+    int status = resp ? authenticate_and_check(e, resp, CHECK_RESP_CAP, &retry_after_s) : -1;
     e->retry_after_s = status == 429 || status == 503 ? retry_after_s : 0;
-    if (status < 200 || status >= 300) {
+    if (!sota_token_bearer(e) || status < 200 || status >= 300) {
         e->net_failed = sota_http_transient(status);
         SOTA_LOGI("check: failed (HTTP %d)", status);
         free(resp);
@@ -459,6 +511,7 @@ bool sota_engine_check(sota_engine_t *e)
     if (e->in_trial && e->cfg.auto_confirm && sota_engine_confirm(e) == SOTA_CONFIRM_DONE) {
         send_reports(e);
     }
+    sota_token_check_answered(e, resp);
 
     /* The URL buffer only when there is an offer to put in it. */
     bool offered = false;
@@ -506,7 +559,7 @@ uint32_t sota_engine_step(sota_engine_t *e, bool connected)
         }
     }
     sota_sys_lock();
-    bool report_pending = e->outbox.count > 0;
+    bool report_pending = e->outbox.count > 0 && can_report(e);
     sota_sys_unlock();
     uint32_t wait_s = sota_poll_interval_s(connected, e->in_trial, report_pending,
                                            e->report_failures, SOTA_TRIAL_RETRY_INTERVAL_S,

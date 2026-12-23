@@ -62,6 +62,8 @@ reporting the wrong build, or stuck in a trial. This file is the contract.
 | `sota_conf_pend` | u8 | 1 from staging until the `confirmed` report is queued. | all with rollback |
 | `sota_rb_reason` | str | Why `sota_trial` is 2 (under 24 chars). Missing means `confirm_timeout`. | Arduino 0.5, ESP-IDF 0.1 |
 | `sota_outbox` | blob | Reports waiting to be sent; layout below. Missing: none. | Arduino 0.5, ESP-IDF 0.2 |
+| `sota_dev_tok` | str | The device's own token, at most 127 chars, used for check-ins and status posts. Missing: none. | core 1.3.0 |
+| `sota_tok_src` | str | sha256 hex (64 chars) of the compiled-in token that `sota_dev_tok` was last accepted under. Missing or different from the running image's: register again. | core 1.3.0 |
 
 "All with rollback" means Arduino 0.2 and ESP-IDF 0.1 onwards.
 
@@ -70,6 +72,9 @@ Readers fall back as follows, and must keep doing so:
 - `sota_new_part` missing: the update's image is the one that is not at
   `sota_prev_part` (Arduino releases up to 0.6.0 write only `sota_prev_part`).
 - `sota_rb_reason` missing with `sota_trial` 2: `confirm_timeout`.
+- `sota_dev_tok` missing: the compiled-in token is used, or registers the
+  device. Releases before core 1.3.0 always use the compiled-in one, and
+  leave both token keys as they are.
 - `sota_image` missing: treated like an image that differs (see below).
 
 ## Write order
@@ -115,6 +120,17 @@ report, nothing explains the new image (it was flashed some other way, such
 as over USB), so first `sota_build` is set to the image's declared build
 (`image_build`, else 0) and `sota_hash`, `sota_ver` to empty.
 
+**Storing a device token:** `sota_dev_tok`, then `sota_tok_src`, before the
+token is first used. After a cut in between, the device registers again and
+the server tells it to keep the token.
+
+**Dropping a device token:** only when `sota_image` is about to be noted for
+an image that nothing explains (above), and that image carries a compiled-in
+token whose hash is not `sota_tok_src`. Erase `sota_dev_tok`, then
+`sota_tok_src`, before the writes listed there, so a cut leaves the image
+not noted and the next boot finishes the drop. No other path erases them: not
+an update, a trial, a rollback, or a 401 from the server.
+
 ## Outbox blob
 
 `sota_outbox` is one blob of 212 bytes, little-endian, natural alignment:
@@ -147,10 +163,13 @@ breaks these rules is ignored as if empty.
 - that trial records written as Arduino 0.6.0 and ESP-IDF 0.2.x write them
   load and classify as those releases meant;
 - that what this release writes is readable, with the same types, by those
-  releases.
+  releases;
+- that the token keys change nothing those releases load.
 
 `test/host/test_state.c` and `test_engine.c` cut power at every write above
-and check that each run ends on the image it reports.
+and check that each run ends on the image it reports. `test_register.c` does
+the same for the token keys, and checks that each run ends with the device's
+token stored and in use.
 
 Not covered by host tests, and part of the hardware test list for each
 release: an OTA update from the previous release of each client that is

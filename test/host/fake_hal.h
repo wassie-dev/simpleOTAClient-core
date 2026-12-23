@@ -73,6 +73,24 @@ typedef struct {
     int log_count;
     int checks;
     char last_check[1024]; /**< The body of the last check-in. */
+
+    /* Tokens, next to "tok", which always works. An issued token is pending
+     * until a check-in outside a trial uses it, which retires the old one. */
+    const char *reg_token;   /**< The registration token taken, NULL = no such endpoint. */
+    char device_token[64];   /**< The device's token in use, empty = none. */
+    char pending_token[64];  /**< Issued, not used outside a trial yet. */
+    bool approved;           /**< The owner allows one registration of a known device. */
+    int register_status;     /**< Fail registrations with this HTTP status, 0 = answer. */
+    const char *refuse;      /**< Answer registrations with this status, NULL = decide. */
+    bool confirm_token;      /**< Check-ins say the device token is this device's. */
+    bool rotate;             /**< Check-ins hand out the pending token. */
+    int issued;              /**< Tokens made. */
+    int registrations;       /**< Requests to the register endpoint. */
+    char last_register[1024]; /**< The body of the last one. */
+    char last_bearer[64];    /**< The token of the last check-in or status post. */
+    bool saw_foreign;        /**< One of those carried foreign_token. */
+    const char *foreign_token; /**< A token that must not be used, or NULL. */
+    void (*on_request)(void); /**< Runs before each request is answered. */
 } fake_server_t;
 
 extern fake_world_t fw;

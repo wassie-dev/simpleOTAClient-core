@@ -27,6 +27,9 @@
  *   sota_conf_pend  u8    1 until the record's confirmed report is queued
  *   sota_rb_reason  str   why sota_trial is 2; missing means confirm_timeout
  *   sota_outbox     blob  sota_outbox_t: reports waiting to be sent
+ *   sota_dev_tok    str   the device's own token
+ *   sota_tok_src    str   sha256 hex of the compiled-in token that
+ *                         sota_dev_tok was last accepted under
  *
  * The functions return false when a write did not reach storage. None of
  * them logs: what to do about a failure is the caller's call.
@@ -50,6 +53,9 @@ extern "C" {
 /** sha256 in hex. */
 #define SOTA_HASH_HEX_LEN 64u
 
+/** Longest device token stored. */
+#define SOTA_DEVICE_TOKEN_MAX 127u
+
 /** What the device reports itself as running. Zero and empty are valid: the
  *  state before the first update. */
 typedef struct {
@@ -72,6 +78,12 @@ typedef struct {
     char rb_reason[24];    /**< sota_rb_reason, empty when missing. */
     char image_id[17];     /**< sota_image */
 } sota_state_t;
+
+/** The stored device token and where it came from. Empty when missing. */
+typedef struct {
+    char device[SOTA_DEVICE_TOKEN_MAX + 1]; /**< sota_dev_tok */
+    char source[SOTA_HASH_HEX_LEN + 1];     /**< sota_tok_src */
+} sota_tokens_t;
 
 /** Load the state. A missing key, or a string too long for its field,
  *  loads as zero or empty. */
@@ -128,6 +140,21 @@ bool sota_state_end_trial(void);
 
 /** Remove the trial record and its report context. */
 bool sota_state_drop_trial(void);
+
+/** Load the stored token. A string too long for its field loads as empty. */
+void sota_state_load_tokens(sota_tokens_t *tokens);
+
+/** Store the device's token, then the hash of the compiled-in token it
+ *  came from. Cut in between, the source does not match, so the device
+ *  registers again and is told to keep the token. False when the token
+ *  itself did not reach storage. */
+bool sota_state_save_device_token(const char *token, const char *source);
+
+/** The stored token was accepted under another compiled-in token. */
+bool sota_state_set_token_source(const char *source);
+
+/** Remove the stored token. */
+bool sota_state_drop_device_token(void);
 
 /** Load the outbox; an empty one when none is stored or it is not valid. */
 void sota_state_load_outbox(sota_outbox_t *box);

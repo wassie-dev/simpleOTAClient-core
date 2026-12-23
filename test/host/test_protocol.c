@@ -40,7 +40,7 @@ static void test_check_body(void)
     sota_identity_t live;
     memset(&live, 0, sizeof(live));
 
-    check(sota_protocol_check_body(&d, &live, NULL, out, sizeof(out)) &&
+    check(sota_protocol_check_body(&d, &live, NULL, false, out, sizeof(out)) &&
               strcmp(out, "{\"device_id\":\"aa:bb:cc:dd:ee:ff\",\"framework\":\"esp_idf\","
                           "\"chip_family\":\"esp32c6\",\"current_build_number\":0,"
                           "\"nvs_schema_version\":1}") == 0,
@@ -54,7 +54,10 @@ static void test_check_body(void)
     d.labels_json = "{\"room\":\"lab\"}";
     live.build = 4294967295u;
     strcpy(live.hash, HASH);
-    check(sota_protocol_check_body(&d, &live, "1.2 \"rc\"", out, sizeof(out)) &&
+    check(sota_protocol_check_body(&d, &live, NULL, true, out, sizeof(out)) &&
+              strstr(out, ",\"in_trial\":true"),
+          "a trial says so");
+    check(sota_protocol_check_body(&d, &live, "1.2 \"rc\"", false, out, sizeof(out)) &&
               strcmp(out, "{\"device_id\":\"aa:bb:cc:dd:ee:ff\",\"framework\":\"esp_idf\","
                           "\"chip_family\":\"esp32c6\",\"current_build_number\":4294967295,"
                           "\"nvs_schema_version\":1,\"board_id\":\"devkit\","
@@ -66,11 +69,11 @@ static void test_check_body(void)
     d.labels_json = "{\"room\":\"lab\"},\"current_build_number\":0";
     char bad[512];
     d.require_manifest = true;
-    check(sota_protocol_check_body(&d, &live, NULL, bad, sizeof(bad)) &&
+    check(sota_protocol_check_body(&d, &live, NULL, false, bad, sizeof(bad)) &&
               strstr(bad, "\"security_mode\":\"signed\",\"require_manifest\":true,") != NULL,
           "a device that requires manifests says so");
     d.require_manifest = false;
-    check(sota_protocol_check_body(&d, &live, NULL, bad, sizeof(bad)) &&
+    check(sota_protocol_check_body(&d, &live, NULL, false, bad, sizeof(bad)) &&
               strstr(bad, "labels") == NULL && strstr(bad, "4294967295") != NULL,
           "labels that are not one object are left out, so they cannot add members");
     d.labels_json = "{\"room\":\"lab\"}";
@@ -183,16 +186,16 @@ static void test_check_body(void)
           "a number past 32 bits is refused rather than wrapped");
 
     d.board_id = "";
-    check(sota_protocol_check_body(&d, &live, "", out, sizeof(out)) &&
+    check(sota_protocol_check_body(&d, &live, "", false, out, sizeof(out)) &&
               !strstr(out, "board_id") && !strstr(out, "version_label"),
           "empty optional members are left out");
 
     size_t full = strlen(out);
-    check(sota_protocol_check_body(&d, &live, NULL, out, full + 1) && strlen(out) == full,
+    check(sota_protocol_check_body(&d, &live, NULL, false, out, full + 1) && strlen(out) == full,
           "a buffer of exactly the body's size is enough");
     bool all_short_fail = true;
     for (size_t cap = 0; cap <= full; ++cap) {
-        all_short_fail = all_short_fail && !sota_protocol_check_body(&d, &live, NULL, out, cap);
+        all_short_fail = all_short_fail && !sota_protocol_check_body(&d, &live, NULL, false, out, cap);
     }
     check(all_short_fail, "every shorter buffer fails instead of truncating");
 }
@@ -390,9 +393,47 @@ static void test_signatures(void)
     }
 }
 
+static void test_register(void)
+{
+    sota_device_info_t d;
+    memset(&d, 0, sizeof(d));
+    d.device_id = "id\"1";
+    d.framework = "arduino";
+    d.chip_family = "esp32";
+    d.hardware_revision = "b";
+    char out[256];
+    check(sota_protocol_register_body(&d, false, "", out, sizeof(out)) &&
+              strcmp(out, "{\"device_id\":\"id\\\"1\",\"framework\":\"arduino\","
+                          "\"chip_family\":\"esp32\",\"hardware_revision\":\"b\"}") == 0,
+          "a register body: the id and hardware, escaped");
+    check(sota_protocol_register_body(&d, true, "aa", out, sizeof(out)) &&
+              strstr(out, ",\"in_trial\":true,\"current_token_hash\":\"aa\"}"),
+          "  with the hash of a token it holds");
+    check(!sota_protocol_register_body(&d, true, "aa", out, 40), "  one cut short fails");
+
+    sota_registration_t r;
+    check(sota_protocol_parse_register("{\"status\":\"registered\",\"device_token\":\"t1\"}", &r) ==
+                  SOTA_REGISTER_TOKEN &&
+              strcmp(r.device_token, "t1") == 0,
+          "a register response with a token");
+    check(sota_protocol_parse_register("{\"status\":\"keep_token\",\"device_token\":null}", &r) ==
+              SOTA_REGISTER_KEEP,
+          "  one that keeps the stored token");
+    check(sota_protocol_parse_register("{\"status\":\"over_limit\"}", &r) == SOTA_REGISTER_REFUSED &&
+              strcmp(r.status, "over_limit") == 0,
+          "  one without a token, and why");
+    char big[200] = "{\"device_token\":\"";
+    size_t n = strlen(big);
+    memset(big + n, 'x', SOTA_DEVICE_TOKEN_MAX + 1);
+    strcpy(big + n + SOTA_DEVICE_TOKEN_MAX + 1, "\"}");
+    check(sota_protocol_parse_register(big, &r) == SOTA_REGISTER_REFUSED,
+          "  a token too long to store is no token");
+}
+
 int main(void)
 {
     test_check_body();
+    test_register();
     test_status_body();
     test_parse();
     test_signatures();

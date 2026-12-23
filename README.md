@@ -35,10 +35,11 @@ indirectly and the linker drops what a build does not use.
 | --- | --- |
 | `sota_engine.{h,c}` | The engine: boot validation, check-ins, the trial with its confirm and rollback, reports, and a managed task's next wait. |
 | `sota_apply.c` | Download, verify and flash an offer, then save the trial record and switch the boot slot, in that order. |
+| `sota_token.{h,c}` | Which token the device uses: registration with the compiled-in one, and the device's own token in NVS. |
 | `sota_trial.h` | What a boot means for a saved trial record: trial, rolled back, abandoned, waiting, and so on. Reads records from every earlier release of both clients. |
 | `sota_report.h` | The outbox of `confirmed` / `rolled_back` reports (one NVS blob) and the poll interval policy: retries after a network failure, a server's Retry-After, and the jitter that spreads a fleet's check-ins. |
-| `sota_state.{h,c}` | Everything a client persists (identity, trial record, outbox) and the order it is written in, so a power cut between any two writes is recoverable. The keys are a contract with releases in the field: see [docs/NVS_CONTRACT.md](docs/NVS_CONTRACT.md). |
-| `sota_protocol.{h,c}` | The check-in and status request bodies, written into a caller's buffer with every string escaped, and the check response read into an offer. No heap. |
+| `sota_state.{h,c}` | Everything a client persists (identity, trial record, outbox, device token) and the order it is written in, so a power cut between any two writes is recoverable. The keys are a contract with releases in the field: see [docs/NVS_CONTRACT.md](docs/NVS_CONTRACT.md). |
+| `sota_protocol.{h,c}` | The register, check-in and status request bodies, written into a caller's buffer with every string escaped, and the register and check responses. No heap. |
 | `sota_kv.h` | The key-value store the state lives in. The platform port implements it (NVS on ESP32); the host tests use an in-memory fake that can cut power after any write. |
 | `sota_wdt_calc.h` | The chip watchdog's deadline for a trial: confirm timeout plus a margin. |
 | `sota_time.h` | Millisecond and second durations to FreeRTOS ticks, without 32-bit wrap. |
@@ -108,6 +109,9 @@ the PEM roots.
 bootloader rollback, and cuts power after every write and slot switch of
 an update's whole life, checking that each run settles on the image it
 reports.
+
+`test_register` does the same for registration and the stored device token,
+against a fake server that issues, keeps, rotates and refuses tokens.
 
 The tests build as C99 with `-Werror`, and `test_cxx` builds every core header
 as C++11, so they stay usable from C++. CI also runs them under

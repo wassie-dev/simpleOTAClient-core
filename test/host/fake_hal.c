@@ -310,7 +310,14 @@ static int check_in(const char *body, char *resp, size_t cap)
     ++fs.checks;
     snprintf(fs.last_check, sizeof(fs.last_check), "%s", body);
     if (!fs.offer_build || (current >= fs.offer_build && !fs.offer_old)) {
-        return answer(resp, cap, "{\"update_available\":false,\"status\":\"up_to_date\"}");
+        char text[192];
+        snprintf(text, sizeof(text),
+                 "{\"update_available\":false,\"status\":\"up_to_date\"%s%s%s%s}",
+                 fs.confirm_token ? ",\"device_token_confirmed\":true" : "",
+                 fs.rotate && fs.pending_token[0] ? ",\"device_token\":\"" : "",
+                 fs.rotate ? fs.pending_token : "",
+                 fs.rotate && fs.pending_token[0] ? "\"" : "");
+        return answer(resp, cap, text);
     }
     char version[64];
     if (fs.version) {
@@ -345,16 +352,78 @@ static int status(const char *body, char *resp, size_t cap)
     return answer(resp, cap, "{\"accepted\":true}");
 }
 
+static bool names_token(const char *body, const char *key, const char *token)
+{
+    char sent[65] = "", want[65];
+    if (!token[0] || !sota_json_get_string(body, key, sent, sizeof(sent))) return false;
+    uint8_t digest[32];
+    sota_sha256_ctx ctx;
+    sota_sha256_init(&ctx);
+    sota_sha256_update(&ctx, (const uint8_t *)token, strlen(token));
+    sota_sha256_final(&ctx, digest);
+    for (int i = 0; i < 32; ++i) sprintf(want + 2 * i, "%02x", digest[i]);
+    return strcmp(sent, want) == 0;
+}
+
+static int register_device(const char *token, const char *body, char *resp, size_t cap)
+{
+    ++fs.registrations;
+    snprintf(fs.last_register, sizeof(fs.last_register), "%s", body);
+    if (!fs.reg_token) return 404;
+    if (fs.register_status) return fs.register_status;
+    if (strcmp(token, fs.reg_token) != 0) return 401;
+    char text[128];
+    if (fs.refuse) {
+        snprintf(text, sizeof(text), "{\"status\":\"%s\"}", fs.refuse);
+        return answer(resp, cap, text);
+    }
+    if (names_token(body, "current_token_hash", fs.device_token) ||
+        names_token(body, "current_token_hash", fs.pending_token)) {
+        return answer(resp, cap, "{\"status\":\"keep_token\"}");
+    }
+    bool known = fs.device_token[0] != '\0';
+    if (!fs.pending_token[0]) {
+        if (known && !fs.approved) {
+            return answer(resp, cap, "{\"status\":\"approval_required\"}");
+        }
+        fs.approved = false;
+        snprintf(fs.pending_token, sizeof(fs.pending_token), "soto_dev_%d", ++fs.issued);
+    }
+    snprintf(text, sizeof(text), "{\"status\":\"registered\",\"device_token\":\"%s\"}",
+             fs.pending_token);
+    return answer(resp, cap, text);
+}
+
+static bool authenticated(const char *token, const char *body, bool check)
+{
+    snprintf(fs.last_bearer, sizeof(fs.last_bearer), "%s", token);
+    if (fs.foreign_token && strcmp(token, fs.foreign_token) == 0) fs.saw_foreign = true;
+    if (strcmp(token, "tok") == 0) return true;
+    if (fs.pending_token[0] && strcmp(token, fs.pending_token) == 0) {
+        bool in_trial = false;
+        sota_json_get_bool(body, "in_trial", &in_trial);
+        if (check && !in_trial) {
+            memcpy(fs.device_token, fs.pending_token, sizeof(fs.device_token));
+            fs.pending_token[0] = '\0';
+        }
+        return true;
+    }
+    return fs.device_token[0] && strcmp(token, fs.device_token) == 0;
+}
+
 int sota_net_post(void *user, const char *url, const char *token, const char *body,
                   char *resp, size_t cap, uint32_t *retry_after_s)
 {
     (void)user;
     if (retry_after_s) *retry_after_s = 0;
-    if (!fs.up || strcmp(token, "tok") != 0) return -1;
+    if (fs.on_request) fs.on_request();
+    if (!fs.up) return -1;
     if (fs.busy_status) {
         if (retry_after_s) *retry_after_s = fs.busy_retry_after_s;
         return fs.busy_status;
     }
+    if (ends_with(url, SOTA_PATH_REGISTER)) return register_device(token, body, resp, cap);
+    if (!authenticated(token, body, ends_with(url, SOTA_PATH_CHECK))) return 401;
     if (ends_with(url, SOTA_PATH_CHECK)) {
         if (fs.check_status) {
             ++fs.checks;

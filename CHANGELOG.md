@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+API 1.3: additions only. A project or device token compiled into the
+firmware works as in 1.2.
+
+### Added
+
+- **Registration tokens.** Firmware can carry the project's registration
+  token (`soto_reg_...`) in `simpleota_config_t::token`, the same for every
+  device. A device registers with it (`POST /api/v1/ota/register/`), stores
+  the token of its own that the server answers with, and uses that for
+  check-ins and status posts. The device token is never in the firmware.
+- The stored token survives every OTA update, also one to an image with
+  another token or none. A USB flash of an image with a different token
+  drops it.
+- When the server rejects the stored token (401), the device keeps it and
+  any unsent report, and asks to register again at each check. A server
+  that answers without a token is asked again at a later check, at least a
+  minute on, with no time limit.
+- A new image can register during its trial. The confirm timeout is handled
+  between requests, so a rollback still waits behind one at most.
+- A compiled-in device token is stored once the check response says it
+  belongs to this device (`device_token_confirmed`), and a rotated one is
+  replaced by the check response's `device_token`.
+- Check-ins and registrations carry `"in_trial":true` during a trial.
+
+### Changed
+
+- `simpleota_init()` accepts a missing token when the device has one stored.
+- Two new NVS keys, `sota_dev_tok` and `sota_tok_src`. Earlier releases
+  ignore them: see `docs/NVS_CONTRACT.md`.
+
 ## 1.2.0 (2026-11-20)
 
 API 1.2: additions only. A configuration that leaves the new field at zero

@@ -29,6 +29,8 @@ typedef char sota_deployment_fits_report[
 #define K_RB_REASON "sota_rb_reason"
 #define K_OUTBOX "sota_outbox"
 #define K_IMAGE "sota_image"
+#define K_DEV_TOK "sota_dev_tok"
+#define K_TOK_SRC "sota_tok_src"
 
 static void get_str(const char *key, char *out, size_t cap)
 {
@@ -147,6 +149,29 @@ bool sota_state_drop_trial(void)
         ok = sota_kv_erase(keys[i]) && ok;
     }
     return ok;
+}
+
+void sota_state_load_tokens(sota_tokens_t *tokens)
+{
+    get_str(K_DEV_TOK, tokens->device, sizeof(tokens->device));
+    get_str(K_TOK_SRC, tokens->source, sizeof(tokens->source));
+}
+
+bool sota_state_save_device_token(const char *token, const char *source)
+{
+    if (strlen(token) > SOTA_DEVICE_TOKEN_MAX || !sota_kv_set_str(K_DEV_TOK, token)) return false;
+    sota_state_set_token_source(source);
+    return true;
+}
+
+bool sota_state_set_token_source(const char *source)
+{
+    return sota_kv_set_str(K_TOK_SRC, source);
+}
+
+bool sota_state_drop_device_token(void)
+{
+    return sota_kv_erase(K_DEV_TOK) && sota_kv_erase(K_TOK_SRC);
 }
 
 void sota_state_load_outbox(sota_outbox_t *box)
