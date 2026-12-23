@@ -170,7 +170,7 @@ bool sota_state_save_device_token(const char *token);
  *  device registers again and is told to keep the token. */
 bool sota_state_set_token_source(const char *source);
 
-/** Remove the stored token. */
+/** Remove the stored token. False when it is still there. */
 bool sota_state_drop_device_token(void);
 
 /** Load the outbox; an empty one when none is stored or it is not valid. */

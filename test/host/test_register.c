@@ -316,6 +316,135 @@ static void test_changed_token_usb(void)
     check(stored_is(""), "  and is made up for on the next boot");
 }
 
+/* Project B's image over USB, on a boot that cannot erase project A's token. */
+static void failed_drop(void)
+{
+    registered_board();
+    usb_flash_slot(0, "tok");
+    fs.foreign_token = "soto_dev_1";
+    fake_kv_fail_nth(0);
+    boot(SOTA_RST_POWERON);
+    check(stored_is("soto_dev_1"), "a USB flash whose drop fails once");
+}
+
+static void test_update_after_failed_drop(void)
+{
+    failed_drop();
+    ota_to(2, "tok");
+    check(checks_in_with("tok") && !fs.saw_foreign && stored_is(""),
+          "  does not bring the old token back with an update before the next reboot");
+
+    failed_drop();
+    fake_server_offer(2, "dep");
+    g_tokens[1] = "tok";
+    fake_kv_fail_nth(0);
+    check(step() == 0 && fw.boot == 0 && fake_server_count("failed", "update_end_failed") == 1,
+          "  is not updated while the old token cannot be erased");
+    check(step() == FAKE_JUMP_RESTART && stored_is(""), "  and is once it can");
+}
+
+/* Only a stored device token needs the update's note. */
+static void test_update_not_noted(void)
+{
+    for (int i = 0; i < 6; ++i) {
+        bool stored = i & 1;
+        if (stored) {
+            registered_board();
+        } else {
+            new_board("tok");
+            boot(SOTA_RST_POWERON);
+        }
+        g_e.cfg.rollback = g_cfg.rollback = false;
+        fake_server_offer(2, "dep");
+        if (i / 2 == 0) fake_kv_fail_nth(0);
+        if (i / 2 == 1) fake_kv_fail_from(0);
+        fw.no_id = i / 2 == 2;
+        int jump = step();
+        boot(SOTA_RST_SW);
+        check(stored ? jump == 0 && fw.running == 0 : jump == FAKE_JUMP_RESTART && fw.running == 1,
+              stored ? "  and is refused with one"
+                     : "an update that cannot be noted installs without a stored token");
+    }
+}
+
+/* The image of a rolled-back update, flashed over USB later. */
+static void test_usb_of_rolled_back_update(void)
+{
+    registered_board();
+    ota_to(2, "tok");
+    sota_engine_timeout_fired(&g_e);
+    run(act_step);
+    boot(SOTA_RST_SW);
+    check(fw.running == 0 && stored_is("soto_dev_1"), "an update that rolled back");
+    fs.offer_build = 0;
+    fs.foreign_token = "soto_dev_1";
+    fake_usb_flash(1, 2);
+    fw.flashed[1] = 0; /* the same binary */
+    boot(SOTA_RST_POWERON);
+    check(fw.running == 1 && checks_in_with("tok") && !fs.saw_foreign,
+          "  no longer accounts for its image, flashed over USB");
+}
+
+/* Without a trial, the old image can wake from deep sleep once more. */
+static void test_wake_before_update_boots(void)
+{
+    registered_board();
+    g_cfg.rollback = g_cfg.auto_reboot = false;
+    g_e.cfg.rollback = g_e.cfg.auto_reboot = false;
+    fake_server_offer(2, "dep");
+    g_tokens[1] = "tok";
+    step();
+    boot(SOTA_RST_DEEPSLEEP);
+    check(fw.running == 0 && fw.boot == 1, "a wake on the old image after an update");
+    boot(SOTA_RST_POWERON);
+    check(fw.running == 1 && checks_in_with("soto_dev_1"), "  keeps the token for the new one");
+}
+
+/* An older release runs the update, leaves its note behind, and installs
+ * the next update without one. */
+static void test_note_of_an_earlier_update(void)
+{
+    sota_update_t note;
+    registered_board();
+    ota_to(2, REG_A);
+    bool noted = sota_kv_get_blob("sota_upd_image", &note, sizeof(note));
+    step();
+    fake_server_offer(3, "dep-3");
+    g_tokens[0] = "tok";
+    step();
+    check(noted && sota_kv_set_blob("sota_upd_image", &note, sizeof(note)),
+          "the note of an earlier update");
+    boot(SOTA_RST_SW);
+    check(fw.running == 0 && checks_in_with("soto_dev_1"),
+          "  does not make the next one look like a USB flash");
+}
+
+/* Project B's image, flashed over an update that has not booted yet,
+ * registers. Then the update's own binary is flashed over USB. */
+static void test_usb_of_update_image(void)
+{
+    registered_board();
+    fake_server_offer(2, "dep");
+    step();
+    g_cfg.auto_confirm = false;
+    fs.reg_token = REG_B;
+    fs.device_token[0] = '\0';
+    fs.offer_build = 0;
+    usb_flash_slot(1, REG_B);
+    boot(SOTA_RST_POWERON);
+    step();
+    check(fw.running == 1 && g_e.in_trial && stored_is("soto_dev_2"),
+          "an image flashed over an update registers");
+    fs.foreign_token = "soto_dev_2";
+    fake_usb_flash(0, 2);
+    fw.flashed[0] = 0; /* the same binary */
+    g_tokens[0] = "tok";
+    boot(SOTA_RST_POWERON);
+    step();
+    check(fw.running == 0 && !fs.saw_foreign && stored_is(""),
+          "  and the update's own image, flashed after it, does not use that token");
+}
+
 static void test_older_tokens(void)
 {
     new_board("tok");
@@ -659,6 +788,12 @@ int main(void)
     test_changed_token_ota();
     test_short_fingerprint();
     test_changed_token_usb();
+    test_update_after_failed_drop();
+    test_update_not_noted();
+    test_usb_of_rolled_back_update();
+    test_wake_before_update_boots();
+    test_note_of_an_earlier_update();
+    test_usb_of_update_image();
     test_older_tokens();
     test_rotated_token();
     test_old_server();

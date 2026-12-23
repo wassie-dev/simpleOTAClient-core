@@ -186,7 +186,9 @@ bool sota_state_set_token_source(const char *source)
 
 bool sota_state_drop_device_token(void)
 {
-    return sota_kv_erase(K_DEV_TOK) && sota_kv_erase(K_TOK_SRC);
+    if (!sota_kv_erase(K_DEV_TOK)) return false;
+    sota_kv_erase(K_TOK_SRC);
+    return true;
 }
 
 void sota_state_load_outbox(sota_outbox_t *box)

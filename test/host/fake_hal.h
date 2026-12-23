@@ -29,6 +29,7 @@ typedef struct {
     uint32_t build[2];     /**< The build each slot holds, 0 = none. */
     uint32_t project;      /**< Part of each image's fingerprint, with its build. */
     uint32_t flashed[2];   /**< USB flashes of each slot, part of its image's fingerprint. */
+    bool no_id;            /**< A written image's fingerprint cannot be read. */
     size_t id_len;         /**< Characters of the running image's fingerprint, 0 = all. */
     int state[2];          /**< IMG_* per slot. */
     int boot;              /**< Slot the next boot selects. */

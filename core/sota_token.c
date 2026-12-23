@@ -85,6 +85,7 @@ static bool store_token(sota_engine_t *e, const char *token, const char *source)
         return false;
     }
     sota_copy_field(e->tokens.device, sizeof(e->tokens.device), token);
+    e->token_undropped = false;
     e->token_rejected = false;
     set_source(e, source);
     return true;
@@ -111,7 +112,14 @@ bool sota_token_image_flashed(sota_engine_t *e)
     if (!sota_token_stored(e) || !e->cfg.token[0] || !compiled_token_changed(e)) return true;
     SOTA_LOGW("flashed with another token; dropping the stored one");
     memset(&e->tokens, 0, sizeof(e->tokens));
-    return sota_state_drop_device_token();
+    e->token_undropped = true;
+    return sota_token_finish_drop(e);
+}
+
+bool sota_token_finish_drop(sota_engine_t *e)
+{
+    if (e->token_undropped) e->token_undropped = !sota_state_drop_device_token();
+    return !e->token_undropped;
 }
 
 bool sota_register_allowed(const sota_engine_t *e)

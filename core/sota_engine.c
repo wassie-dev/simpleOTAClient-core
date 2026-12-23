@@ -333,14 +333,19 @@ static void note_trial(const sota_state_t *st, const char *image_id)
     if (!sota_state_save_update(&u)) SOTA_LOGW("update not noted");
 }
 
+/* Only a stored device token depends on the note: without one, the update
+ * goes on. */
 bool sota_image_finish(void)
 {
+    sota_engine_t *e = s_owner;
     sota_update_t u;
     memset(&u, 0, sizeof(u));
-    if (!sota_image_close(u.to)) return false;
-    u.build = s_owner->offer.build;
-    memcpy(u.from, s_owner->st.image_id, sizeof(u.from));
-    return sota_state_save_update(&u);
+    if (!sota_image_close(u.to) || !sota_token_finish_drop(e)) return false;
+    u.build = e->offer.build;
+    memcpy(u.from, e->st.image_id, sizeof(u.from));
+    if (u.to[0] && sota_state_save_update(&u)) return true;
+    SOTA_LOGW("update not noted");
+    return !sota_token_stored(e);
 }
 
 /* Note the running image. One that changed with no update to account for

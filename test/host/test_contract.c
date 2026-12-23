@@ -168,7 +168,9 @@ static void test_token_keys(void)
     memset(&after, 0, sizeof(after));
     sota_state_load(&before);
     size_t keys = fake_kv_count();
-    check(sota_state_save_device_token(token) && sota_state_set_token_source(HASH_OLD) && str_is("sota_dev_tok", token) &&
+    check(sota_state_save_device_token(token) &&
+              sota_state_set_token_source(HASH_OLD) &&
+              str_is("sota_dev_tok", token) &&
               str_is("sota_tok_src", HASH_OLD) && fake_kv_count() == keys + 2,
           "a device token: sota_dev_tok and sota_tok_src, both strings");
     sota_state_load(&after);

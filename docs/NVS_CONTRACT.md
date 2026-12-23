@@ -84,7 +84,9 @@ Each step is in this order so that a power cut between any two writes leaves
 a state the next boot resolves to a known image and identity.
 
 **Noting an update:** `sota_upd_image`, once the image is written and before
-anything below. An update that cannot be noted is not applied.
+anything below. When that write fails, or the image's fingerprint cannot be
+read, a device with a stored `sota_dev_tok` does not apply the update, and
+any other device applies it without a note.
 
 **Staging an update** (before the boot slot switches):
 
@@ -136,8 +138,10 @@ unless a registration token is compiled in, which registers instead.
 an image flashed another way than by an update, and that image carries a
 compiled-in token whose hash is not `sota_tok_src`. Erase `sota_dev_tok`,
 then `sota_tok_src`, before the writes for a noted image, so a cut leaves the
-image not noted and the next boot finishes the drop. No other path erases
-them: not an update, a trial, a rollback, or a 401 from the server.
+image not noted and the next boot finishes the drop. An erase that fails
+leaves the token unused, and is tried again on the next boot and before an
+update is applied, which fails while the token is still there. No other path
+erases them: not an update, a trial, a rollback, or a 401 from the server.
 
 **Telling an update from a flash:** the running image came from an update
 when it is `sota_upd_image`'s `to` and `sota_image` is its `from`, or, while
@@ -152,9 +156,17 @@ and boots next.
 **Limit:** releases before core 1.3.0 ignore the stored token and never drop
 it. When one of them is flashed over USB for another project, and that image
 is later updated over the air to 1.3.0 or newer, the device finds the token
-of its old project and uses it until it registers again. The older release
-leaves nothing by which the newer one could tell. Flash 1.3.0 or newer when
-moving a device to another project, or erase NVS.
+of its old project. An image with a registration token uses it until it
+registers again. An image with a project or device token, or none, never
+registers, so the device stays on the old project. The older release leaves
+nothing by which the newer one could tell. Flash 1.3.0 or newer when moving
+a device to another project, or erase NVS.
+
+**Limit:** an image flashed over USB into the slot of an unconfirmed update
+takes that update's place in the trial record, so its first boot can roll
+back to the previous firmware. When the flash dropped the stored token, that
+firmware has none and registers again, or uses its compiled-in token of an
+older kind.
 
 ## Outbox blob
 

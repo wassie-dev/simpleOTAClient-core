@@ -31,8 +31,9 @@ firmware works as in 1.2.
 - `simpleota_init()` accepts a missing token when the device has one stored.
 - Three new NVS keys: `sota_dev_tok`, `sota_tok_src`, and `sota_upd_image`,
   which notes each update before its slot can boot, so that an image flashed
-  over USB is told from an update, during a trial too. An update that cannot
-  be noted fails with `update_end_failed`. Earlier releases ignore the keys:
+  over USB is told from an update, during a trial too. On a device with a
+  stored token, an update that cannot be noted fails with
+  `update_end_failed`. Earlier releases ignore the keys:
   see `docs/NVS_CONTRACT.md`, also for a limit when an older release is
   flashed for another project.
 

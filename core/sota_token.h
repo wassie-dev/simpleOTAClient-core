@@ -50,6 +50,10 @@ bool sota_token_stored(const sota_engine_t *e);
  *  way. */
 bool sota_token_image_flashed(sota_engine_t *e);
 
+/** Drop from storage what sota_token_image_flashed() could not. False when
+ *  the token is still there: another image would then load it. */
+bool sota_token_finish_drop(sota_engine_t *e);
+
 /** Registration should come before the next check-in: there is no token to
  *  check in with, or the compiled-in one changed. A trial whose stored
  *  token may still work does not spend a request on it. */

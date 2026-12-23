@@ -184,6 +184,7 @@ bool sota_image_close(char id[SOTA_IMAGE_ID_LEN + 1])
     fw.flashed[slot] = 0;
     fw.state[slot] = IMG_UNDEFINED;
     image_id(slot, id);
+    if (fw.no_id) id[0] = '\0';
     return true;
 }
 

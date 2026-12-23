@@ -393,8 +393,6 @@ static void test_apply_failures(void)
     fw.fail_boot_set = true;
     expect_failure("slot switch refused", "update_end_failed", SOTA_APPLY_FLASH_FAIL);
     fw.fail_boot_set = false;
-    fake_kv_fail_nth(0);
-    expect_failure("update not noted", "update_end_failed", SOTA_APPLY_FLASH_FAIL);
     fake_kv_fail_nth(1);
     expect_failure("trial record not saved", "state_save_failed", SOTA_APPLY_FLASH_FAIL);
 
