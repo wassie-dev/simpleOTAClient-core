@@ -317,10 +317,10 @@ static void test_changed_token_usb(void)
 }
 
 /* Project B's image over USB, on a boot that cannot erase project A's token. */
-static void failed_drop(void)
+static void failed_drop(const char *compiled)
 {
     registered_board();
-    usb_flash_slot(0, "tok");
+    usb_flash_slot(0, compiled);
     fs.foreign_token = "soto_dev_1";
     fake_kv_fail_nth(0);
     boot(SOTA_RST_POWERON);
@@ -329,41 +329,94 @@ static void failed_drop(void)
 
 static void test_update_after_failed_drop(void)
 {
-    failed_drop();
+    failed_drop("tok");
     ota_to(2, "tok");
     check(checks_in_with("tok") && !fs.saw_foreign && stored_is(""),
           "  does not bring the old token back with an update before the next reboot");
 
-    failed_drop();
+    failed_drop("tok");
     fake_server_offer(2, "dep");
     g_tokens[1] = "tok";
     fake_kv_fail_nth(0);
     check(step() == 0 && fw.boot == 0 && fake_server_count("failed", "update_end_failed") == 1,
           "  is not updated while the old token cannot be erased");
     check(step() == FAKE_JUMP_RESTART && stored_is(""), "  and is once it can");
+
+    failed_drop(REG_B);
+    fs.reg_token = REG_B;
+    fs.device_token[0] = '\0';
+    check(checks_in_with("soto_dev_2"), "  registers with the new project");
+    ota_to(2, REG_B);
+    check(checks_in_with("soto_dev_2") && stored_is("soto_dev_2") && fs.registrations == 2,
+          "  and an update keeps the token it got there");
 }
 
-/* Only a stored device token needs the update's note. */
+static void compiled_token_board(void)
+{
+    new_board("tok");
+    boot(SOTA_RST_POWERON);
+}
+
+/* The stored token is the compiled-in one. */
+static void confirmed_board(void)
+{
+    new_board("soto_dev_old");
+    strcpy(fs.device_token, "soto_dev_old");
+    fs.confirm_token = true;
+    boot(SOTA_RST_POWERON);
+    step();
+}
+
+static void rotated_board(void)
+{
+    confirmed_board();
+    fs.rotate = true;
+    strcpy(fs.pending_token, "soto_dev_next");
+    step();
+}
+
+/* A stored token, and none compiled in to compare it with. */
+static void tokenless_board(void)
+{
+    registered_board();
+    usb_flash(NULL);
+}
+
+/* An update that cannot be noted installs unless a stored token could be
+ * lost with it. */
 static void test_update_not_noted(void)
 {
-    for (int i = 0; i < 6; ++i) {
-        bool stored = i & 1;
-        if (stored) {
-            registered_board();
-        } else {
-            new_board("tok");
-            boot(SOTA_RST_POWERON);
+    static const struct {
+        void (*board)(void);
+        const char *stored;
+        bool installs;
+        const char *msg;
+    } cases[] = {
+        {compiled_token_board, "", true,
+         "an update that cannot be noted installs with no stored token"},
+        {confirmed_board, "soto_dev_old", true,
+         "  and when the stored token is the compiled-in one"},
+        {registered_board, "soto_dev_1", false, "  but not over a token from registering"},
+        {rotated_board, "soto_dev_next", false, "  nor over a rotated one"},
+        {tokenless_board, "soto_dev_1", false, "  nor when no token is compiled in"},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        bool ok = true;
+        for (int fault = 0; fault < 3; ++fault) {
+            cases[i].board();
+            ok = ok && stored_is(cases[i].stored);
+            g_e.cfg.rollback = g_cfg.rollback = false;
+            fake_server_offer(2, "dep");
+            if (fault == 0) fake_kv_fail_nth(0);
+            if (fault == 1) fake_kv_fail_from(0);
+            fw.no_id = fault == 2;
+            int jump = step();
+            fake_kv_power_on();
+            boot(SOTA_RST_SW);
+            ok = ok && jump == (cases[i].installs ? FAKE_JUMP_RESTART : 0) &&
+                 fw.running == cases[i].installs && stored_is(cases[i].stored);
         }
-        g_e.cfg.rollback = g_cfg.rollback = false;
-        fake_server_offer(2, "dep");
-        if (i / 2 == 0) fake_kv_fail_nth(0);
-        if (i / 2 == 1) fake_kv_fail_from(0);
-        fw.no_id = i / 2 == 2;
-        int jump = step();
-        boot(SOTA_RST_SW);
-        check(stored ? jump == 0 && fw.running == 0 : jump == FAKE_JUMP_RESTART && fw.running == 1,
-              stored ? "  and is refused with one"
-                     : "an update that cannot be noted installs without a stored token");
+        check(ok, cases[i].msg);
     }
 }
 

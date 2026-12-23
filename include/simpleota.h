@@ -36,7 +36,9 @@
  * - A USB flash of an image with a different token drops it, so a device
  *   moved to another project never uses its old token there. One with no
  *   token keeps it. A flash into the slot of an unconfirmed update can still
- *   roll back to the previous firmware, which then has to register again.
+ *   roll back to the previous firmware. If the flash dropped the stored
+ *   token, that firmware registers again when it carries a registration
+ *   token, and otherwise uses its compiled-in one.
  * - When the server rejects the stored token, the device keeps it and asks
  *   to register again at each check. The server decides, and may wait for
  *   the project's owner to allow it. There is no time limit.
@@ -186,7 +188,8 @@ typedef enum {
  *   Content-Length).
  * - `checksum_mismatch`: the download did not match its SHA-256.
  * - `update_end_failed`: the image failed ESP-IDF's check, the boot slot
- *   could not be switched, or NVS failed on a device with a stored token.
+ *   could not be switched, or NVS failed on a device whose stored token is
+ *   not the compiled-in one.
  * - `state_save_failed`: the trial record could not be saved.
  *
  * `reason` for SIMPLEOTA_EVENT_ROLLING_BACK: `confirm_timeout`, or the reset

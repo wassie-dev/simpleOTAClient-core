@@ -44,6 +44,10 @@ const char *sota_token_bearer(const sota_engine_t *e);
 /** The device token is stored, rather than only compiled in. */
 bool sota_token_stored(const sota_engine_t *e);
 
+/** The device token is stored, and the firmware does not carry the same
+ *  one: dropped, it would be lost. */
+bool sota_token_only_stored(const sota_engine_t *e);
+
 /** The running image arrived another way than an update: drop the stored
  *  token when the compiled-in one is not the one it came from. False when
  *  that did not reach storage; the token is not used in this boot either

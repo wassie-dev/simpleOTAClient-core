@@ -85,8 +85,12 @@ a state the next boot resolves to a known image and identity.
 
 **Noting an update:** `sota_upd_image`, once the image is written and before
 anything below. When that write fails, or the image's fingerprint cannot be
-read, a device with a stored `sota_dev_tok` does not apply the update, and
-any other device applies it without a note.
+read, a device whose `sota_dev_tok` is not the token compiled into the
+running firmware does not apply the update. Any other device applies it
+without a note. If the writes that follow fail too, or a power cut comes
+between them, the next boot can take the new image for a flashed one. It then
+drops a `sota_dev_tok` equal to the old image's compiled-in token when the
+new image carries another token, and uses or registers with that one.
 
 **Staging an update** (before the boot slot switches):
 

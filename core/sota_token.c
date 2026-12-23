@@ -61,6 +61,11 @@ bool sota_token_stored(const sota_engine_t *e)
     return e->tokens.device[0] != '\0';
 }
 
+bool sota_token_only_stored(const sota_engine_t *e)
+{
+    return sota_token_stored(e) && strcmp(e->tokens.device, e->cfg.token) != 0;
+}
+
 const char *sota_token_bearer(const sota_engine_t *e)
 {
     if (sota_token_stored(e)) return e->tokens.device;

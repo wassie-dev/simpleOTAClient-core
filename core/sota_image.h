@@ -51,8 +51,8 @@ bool sota_image_close(char id[SOTA_IMAGE_ID_LEN + 1]);
 
 /** sota_image_close(), and note the image in storage while its slot cannot
  *  boot yet, so that the next boot can tell it from one flashed another
- *  way. False when the image is no good, or when a device token is stored
- *  that the next boot could get wrong. Implemented by the engine. */
+ *  way. False when the image is no good, or when the next boot could lose
+ *  a stored device token, or use a dropped one. Implemented by the engine. */
 bool sota_image_finish(void);
 
 #ifdef __cplusplus
