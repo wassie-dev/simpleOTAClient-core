@@ -422,6 +422,9 @@ static void test_register(void)
     check(sota_protocol_parse_register("{\"status\":\"over_limit\"}", &r) == SOTA_REGISTER_REFUSED &&
               strcmp(r.status, "over_limit") == 0,
           "  one without a token, and why");
+    check(sota_protocol_parse_register("{\"status\":\"approval_required\"}", &r) ==
+              SOTA_REGISTER_WAITING,
+          "  one that waits for the owner");
     char big[200] = "{\"device_token\":\"";
     size_t n = strlen(big);
     memset(big + n, 'x', SOTA_DEVICE_TOKEN_MAX + 1);

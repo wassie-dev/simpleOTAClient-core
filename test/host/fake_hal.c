@@ -387,13 +387,14 @@ static int register_device(const char *token, const char *body, char *resp, size
     ++fs.registrations;
     snprintf(fs.last_register, sizeof(fs.last_register), "%s", body);
     if (!fs.reg_token) return 404;
-    if (fs.register_status) return fs.register_status;
     if (strcmp(token, fs.reg_token) != 0) return 401;
     char text[128];
     if (fs.refuse) {
         snprintf(text, sizeof(text), "{\"status\":\"%s\"}", fs.refuse);
-        return answer(resp, cap, text);
+        answer(resp, cap, text);
     }
+    if (fs.register_status) return fs.register_status;
+    if (fs.refuse) return 200;
     if (names_token(body, "current_token_hash", fs.device_token) ||
         names_token(body, "current_token_hash", fs.pending_token)) {
         return answer(resp, cap, "{\"status\":\"keep_token\"}");

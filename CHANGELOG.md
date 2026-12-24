@@ -26,6 +26,12 @@ update that cannot be noted in NVS fails.
   does not respond or answers 408, 429 or 5xx: the next check asks again.
 - A new image can register during its trial. The confirm timeout is handled
   between requests, so a rollback still waits behind at most one request.
+- In managed mode without `manual_confirm`, a registration answered with
+  `approval_required` confirms a trial as a successful check-in does: the
+  image boots, connects and reaches the server with a valid registration
+  token. The board stays on the new image and keeps asking to register until
+  the owner allows it. Its `confirmed` report is sent once it has a token. No
+  other answer without a token confirms a trial.
 - A compiled-in device token is stored once the check response says it
   belongs to this device (`device_token_confirmed`), and a rotated one is
   replaced by the check response's `device_token`.

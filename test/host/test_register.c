@@ -693,6 +693,83 @@ static void test_trial(void)
           "  and rolled back leaves a token the previous image can use");
 }
 
+/* A known board, whose update is the first image that can register. */
+static void trial_that_registers(void)
+{
+    new_board("tok");
+    strcpy(fs.device_token, "soto_dev_old");
+    boot(SOTA_RST_POWERON);
+    ota_to(2, REG_A);
+}
+
+/* The confirm timeout fires, unless the trial's confirm stopped its timer. */
+static bool rolls_back(void)
+{
+    if (!fw.timer_armed) return false;
+    sota_engine_timeout_fired(&g_e);
+    if (run(act_step) != FAKE_JUMP_RESTART) return false;
+    boot(SOTA_RST_SW);
+    return fw.running == 0;
+}
+
+static void test_approval_confirms_trial(void)
+{
+    trial_that_registers();
+    int checks = fs.checks;
+    step();
+    check(!g_e.in_trial && !fw.timer_armed && !fw.wdt_armed && fw.state[1] == IMG_VALID &&
+              fs.checks == checks && fs.registrations == 1,
+          "a trial whose registration waits for the owner is confirmed without a check-in");
+    run(act_step);
+    check(fs.registrations == 1, "  asks again no sooner than a minute later");
+    step();
+    boot(SOTA_RST_POWERON);
+    step();
+    check(fw.running == 1 && !g_e.in_trial && fs.registrations == 3 && fs.checks == checks,
+          "  and keeps asking, also after a reboot, on the new image");
+    fs.approved = true;
+    check(checks_in_with("soto_dev_1"), "  until the owner allows it, and then checks in");
+    step();
+    check(fake_server_count("confirmed", NULL) == 1 &&
+              fake_server_count("rolled_back", NULL) == 0,
+          "  and reports the update confirmed");
+
+    registered_board();
+    ota_to(2, REG_A);
+    strcpy(fs.device_token, "revoked");
+    step();
+    check(!g_e.in_trial && fw.state[1] == IMG_VALID && stored_is("soto_dev_1"),
+          "a trial whose stored token is rejected is confirmed by that answer too");
+}
+
+static void test_other_answers_keep_trial(void)
+{
+    static const struct {
+        const char *status;
+        int http;
+    } answers[] = {
+        {"registration_closed", 0}, {"over_limit", 0},    {"device_inactive", 0},
+        {"device_id_required", 0},  {"something_new", 0}, {"approval_required", 403},
+        {"approval_required", 503},
+    };
+    for (size_t i = 0; i < sizeof(answers) / sizeof(answers[0]); ++i) {
+        trial_that_registers();
+        fs.refuse = answers[i].status;
+        fs.register_status = answers[i].http;
+        step();
+        char msg[96];
+        snprintf(msg, sizeof(msg), "%s (HTTP %d) does not confirm a trial, which times out",
+                 answers[i].status, answers[i].http ? answers[i].http : 200);
+        check(fs.registrations == 1 && g_e.in_trial && rolls_back(), msg);
+    }
+
+    trial_that_registers();
+    g_e.cfg.auto_confirm = false;
+    step();
+    check(fs.registrations == 1 && g_e.in_trial && rolls_back(),
+          "approval_required does not confirm a trial with auto_confirm off");
+}
+
 static int g_requests;
 static int g_fire_at;
 
@@ -1169,6 +1246,8 @@ int main(void)
     test_old_server();
     test_usb_during_trial();
     test_trial();
+    test_approval_confirms_trial();
+    test_other_answers_keep_trial();
     test_timeout_between_requests();
     test_unreadable_token();
     test_failed_trial_read_then_usb();
