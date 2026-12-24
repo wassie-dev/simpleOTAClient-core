@@ -69,9 +69,9 @@ bool sota_register_due(const sota_engine_t *e);
 bool sota_register_allowed(const sota_engine_t *e);
 
 /** Register, and store the token the server answers with. Any other answer
- *  leaves the stored token as it is, and approval_pending says whether it
- *  was that the owner must allow it. resp is scratch space for the
- *  response. Returns the HTTP status, or -1. */
+ *  leaves the stored token as it is. Sets approval_pending when the answer
+ *  is "approval_required", and clears it on any other result. resp is
+ *  scratch space for the response. Returns the HTTP status, or -1. */
 int sota_register(sota_engine_t *e, char *resp, size_t cap, uint32_t *retry_after_s);
 
 /** Take what a check response says about the token it was sent with: store

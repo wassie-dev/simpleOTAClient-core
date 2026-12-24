@@ -165,7 +165,7 @@ static bool take_answer(sota_engine_t *e, const char *resp)
         return false;
     case SOTA_REGISTER_WAITING:
         e->approval_pending = true;
-        SOTA_LOGI("the owner must allow this device to register");
+        SOTA_LOGW("not registered (%s)", answer.status);
         return false;
     case SOTA_REGISTER_REFUSED:
         SOTA_LOGW("not registered (%s)", answer.status[0] ? answer.status : "no status");

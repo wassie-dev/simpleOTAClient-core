@@ -83,8 +83,9 @@ typedef struct {
     char device_token[64];   /**< The device's token in use, empty = none. */
     char pending_token[64];  /**< Issued, not used outside a trial yet. */
     bool approved;           /**< The owner allows one registration of a known device. */
-    int register_status;     /**< Fail registrations with this HTTP status, 0 = answer. */
-    const char *refuse;      /**< Answer registrations with this status, NULL = decide. */
+    int register_status;     /**< Fail registrations with this HTTP status, 0 = answer.
+                                  refuse, when set, is still the body. */
+    const char *refuse;      /**< The status in the body of registration answers, NULL = decide. */
     bool confirm_token;      /**< Check-ins say the device token is this device's. */
     bool rotate;             /**< Check-ins hand out the pending token. */
     int issued;              /**< Tokens made. */

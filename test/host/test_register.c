@@ -749,8 +749,8 @@ static void test_other_answers_keep_trial(void)
         int http;
     } answers[] = {
         {"registration_closed", 0}, {"over_limit", 0},    {"device_inactive", 0},
-        {"device_id_required", 0},  {"something_new", 0}, {"approval_required", 403},
-        {"approval_required", 503},
+        {"device_id_required", 0},  {"something_new", 0}, {"keep_token", 0},
+        {"approval_required", 403}, {"approval_required", 503},
     };
     for (size_t i = 0; i < sizeof(answers) / sizeof(answers[0]); ++i) {
         trial_that_registers();
@@ -768,6 +768,24 @@ static void test_other_answers_keep_trial(void)
     step();
     check(fs.registrations == 1 && g_e.in_trial && rolls_back(),
           "approval_required does not confirm a trial with auto_confirm off");
+
+    registered_board();
+    ota_to(2, REG_A);
+    strcpy(fs.device_token, "revoked");
+    fs.refuse = "keep_token";
+    step();
+    check(fs.registrations == 2 && g_e.in_trial && rolls_back(),
+          "keep_token for a rejected stored token does not confirm a trial");
+
+    trial_that_registers();
+    fw.fail_mark_valid = true;
+    step();
+    bool refused = fs.registrations == 1 && g_e.in_trial;
+    fw.fail_mark_valid = false;
+    fs.refuse = "over_limit";
+    step();
+    check(refused && fs.registrations == 2 && g_e.in_trial && rolls_back(),
+          "over_limit does not confirm a trial after a confirm the bootloader refused");
 }
 
 static int g_requests;
