@@ -68,6 +68,16 @@ void fake_world_reset(bool bl_rollback)
     fake_kv_set_cut_hook(power_cut);
 }
 
+static void sha256_hex(const void *data, size_t len, char hex[65])
+{
+    uint8_t digest[32];
+    sota_sha256_ctx ctx;
+    sota_sha256_init(&ctx);
+    sota_sha256_update(&ctx, (const uint8_t *)data, len);
+    sota_sha256_final(&ctx, digest);
+    for (int i = 0; i < 32; ++i) sprintf(hex + 2 * i, "%02x", digest[i]);
+}
+
 void fake_server_offer(uint32_t build, const char *dep)
 {
     fs.offer_build = build;
@@ -79,12 +89,7 @@ void fake_server_offer(uint32_t build, const char *dep)
         fs.image[i] = (uint8_t)(x >> 16);
     }
     memcpy(fs.image, &build, sizeof(build));
-    uint8_t digest[32];
-    sota_sha256_ctx ctx;
-    sota_sha256_init(&ctx);
-    sota_sha256_update(&ctx, fs.image, fs.image_len);
-    sota_sha256_final(&ctx, digest);
-    for (int i = 0; i < 32; ++i) sprintf(fs.checksum + 2 * i, "%02x", digest[i]);
+    sha256_hex(fs.image, fs.image_len, fs.checksum);
 }
 
 void fake_usb_flash(int slot, uint32_t build)
@@ -373,12 +378,7 @@ static bool names_token(const char *body, const char *key, const char *token)
 {
     char sent[65] = "", want[65];
     if (!token[0] || !sota_json_get_string(body, key, sent, sizeof(sent))) return false;
-    uint8_t digest[32];
-    sota_sha256_ctx ctx;
-    sota_sha256_init(&ctx);
-    sota_sha256_update(&ctx, (const uint8_t *)token, strlen(token));
-    sota_sha256_final(&ctx, digest);
-    for (int i = 0; i < 32; ++i) sprintf(want + 2 * i, "%02x", digest[i]);
+    sha256_hex(token, strlen(token), want);
     return strcmp(sent, want) == 0;
 }
 
