@@ -20,9 +20,8 @@ update that cannot be noted in NVS fails.
   another token or none. A USB flash of an image with a different token
   drops it.
 - When the server rejects the stored token (401), the device keeps it and
-  any unsent report, and asks to register again at each check. A server
-  that answers without a token is asked again at a later check, at least a
-  minute later, with no time limit. That minute does not apply when the server
+  any unsent report, and asks to register again when it checks, at most once
+  a minute and with no time limit. That minute does not apply when the server
   does not respond or answers 408, 429 or 5xx: the next check asks again.
 - A new image can register during its trial. The confirm timeout is handled
   between requests, so a rollback still waits behind at most one request.
