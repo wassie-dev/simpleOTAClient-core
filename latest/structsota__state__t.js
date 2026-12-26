@@ -10,5 +10,7 @@ var structsota__state__t =
     [ "report_build", "structsota__state__t.html#a5b93a1b26d30d3dcc690be44488828c2", null ],
     [ "conf_pend", "structsota__state__t.html#a596e819f3d95550f7b532e7bb0710fab", null ],
     [ "rb_reason", "structsota__state__t.html#acd0a76ba1698914df9751297a287b27f", null ],
-    [ "image_id", "structsota__state__t.html#a6a031fed0f76f772d23ffe2fa4169cdd", null ]
+    [ "image_id", "structsota__state__t.html#acf68e5564f635f94c26c7ac0b12b984b", null ],
+    [ "update", "structsota__state__t.html#a0fa486fea642976768a8855dd0569f4c", null ],
+    [ "origin_unreadable", "structsota__state__t.html#a1efabc0f849931c9f98439bc0ccdcc40", null ]
 ];

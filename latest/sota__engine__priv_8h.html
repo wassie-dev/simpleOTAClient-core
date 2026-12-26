@@ -26,7 +26,7 @@
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.2.0</span>
+   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.3.0</span>
    </div>
    <div id="projectbrief">Shared core of the SimpleOTA Arduino and ESP-IDF clients</div>
   </td>
@@ -98,7 +98,7 @@ $(document).ready(function(){initNavTree('sota__engine__priv_8h.html',''); initR
 </div><!--header-->
 <div class="contents">
 
-<p>What sota_engine.c and sota_apply.c share.  
+<p>What sota_engine.c, sota_apply.c and sota_token.c share.  
 <a href="#details">More...</a></p>
 
 <p><a href="sota__engine__priv_8h_source.html">Go to the source code of this file.</a></p>
@@ -109,6 +109,9 @@ Functions</h2></td></tr>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>sota_engine_emit</b> (<a class="el" href="structsota__engine__t.html">sota_engine_t</a> *e, <a class="el" href="sota__app_8h.html#ae119204e0e8b94533cd7b90ec7cf6774">sota_event_id_t</a> id, const char *reason, uint32_t build, size_t done, size_t total)</td></tr>
 <tr class="memdesc:a945040fbf42807942c2fd893aa777d0b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Deliver an event through <a class="el" href="sota__app_8h.html#a70bf9ab7c4410b7d9171374fa53fb8fd" title="Deliver an event to the application, on the task doing the work.">sota_app_event()</a>. <br /></td></tr>
 <tr class="separator:a945040fbf42807942c2fd893aa777d0b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9b449f7c4dd1808ef75cdeb4fc0b37f0" id="r_a9b449f7c4dd1808ef75cdeb4fc0b37f0"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__engine__priv_8h.html#a9b449f7c4dd1808ef75cdeb4fc0b37f0">sota_engine_post</a> (<a class="el" href="structsota__engine__t.html">sota_engine_t</a> *e, const char *token, const char *path, const char *body, char *resp, size_t cap, uint32_t *retry_after_s)</td></tr>
+<tr class="memdesc:a9b449f7c4dd1808ef75cdeb4fc0b37f0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Post body to an API path with token, retrying once outside a trial.  <br /></td></tr>
+<tr class="separator:a9b449f7c4dd1808ef75cdeb4fc0b37f0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab86ca761d1819082559cb56b7bb6316e" id="r_ab86ca761d1819082559cb56b7bb6316e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__engine__priv_8h.html#ab86ca761d1819082559cb56b7bb6316e">sota_engine_post_status</a> (<a class="el" href="structsota__engine__t.html">sota_engine_t</a> *e, const char *event, const char *reason, const char *deployment, uint32_t build)</td></tr>
 <tr class="memdesc:ab86ca761d1819082559cb56b7bb6316e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Post one status event.  <br /></td></tr>
 <tr class="separator:ab86ca761d1819082559cb56b7bb6316e"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -128,9 +131,70 @@ Variables</h2></td></tr>
 <tr class="separator:aa897ddae8db41206455e3989ece63ee8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>What sota_engine.c and sota_apply.c share. </p>
+<div class="textblock"><p>What sota_engine.c, sota_apply.c and sota_token.c share. </p>
 <p>Not for the API layer. </p>
 </div><h2 class="groupheader">Function Documentation</h2>
+<a id="a9b449f7c4dd1808ef75cdeb4fc0b37f0" name="a9b449f7c4dd1808ef75cdeb4fc0b37f0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9b449f7c4dd1808ef75cdeb4fc0b37f0">&#9670;&#160;</a></span>sota_engine_post()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int sota_engine_post </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structsota__engine__t.html">sota_engine_t</a> *&#160;</td>
+          <td class="paramname"><em>e</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *&#160;</td>
+          <td class="paramname"><em>token</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *&#160;</td>
+          <td class="paramname"><em>path</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *&#160;</td>
+          <td class="paramname"><em>body</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">char *&#160;</td>
+          <td class="paramname"><em>resp</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t&#160;</td>
+          <td class="paramname"><em>cap</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t *&#160;</td>
+          <td class="paramname"><em>retry_after_s</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Post body to an API path with token, retrying once outside a trial. </p>
+<p>Returns the HTTP status, or -1 when there was no response. </p>
+
+</div>
+</div>
 <a id="ab86ca761d1819082559cb56b7bb6316e" name="ab86ca761d1819082559cb56b7bb6316e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab86ca761d1819082559cb56b7bb6316e">&#9670;&#160;</a></span>sota_engine_post_status()</h2>
 
@@ -176,7 +240,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Post one status event. </p>
-<p>-1 when there is no deployment or no response. </p>
+<p>-1 when there is no deployment or no response, 401 when the device has no token to post with. </p>
 
 </div>
 </div>

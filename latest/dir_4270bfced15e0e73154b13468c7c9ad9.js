@@ -17,6 +17,7 @@ var dir_4270bfced15e0e73154b13468c7c9ad9 =
     [ "sota_state.h", "sota__state_8h.html", "sota__state_8h" ],
     [ "sota_sys.h", "sota__sys_8h.html", "sota__sys_8h" ],
     [ "sota_time.h", "sota__time_8h.html", "sota__time_8h" ],
+    [ "sota_token.h", "sota__token_8h.html", "sota__token_8h" ],
     [ "sota_trial.h", "sota__trial_8h.html", "sota__trial_8h" ],
     [ "sota_url.h", "sota__url_8h.html", "sota__url_8h" ],
     [ "sota_wdt_calc.h", "sota__wdt__calc_8h.html", "sota__wdt__calc_8h" ]

@@ -26,7 +26,7 @@
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.2.0</span>
+   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.3.0</span>
    </div>
    <div id="projectbrief">Shared core of the SimpleOTA Arduino and ESP-IDF clients</div>
   </td>
@@ -97,7 +97,7 @@ $(document).ready(function(){initNavTree('structsota__device__info__t.html','');
 </div><!--header-->
 <div class="contents">
 
-<p>What the device says about itself on every check-in.  
+<p>What the device says about itself on every check-in, and in part when it registers (<a class="el" href="sota__protocol_8h.html#a7fd65e33223d2066197eb97018314299" title="The register body: the device ID and hardware, in_trial as on check-ins, and the sha256 hex of the to...">sota_protocol_register_body()</a>).  
  <a href="structsota__device__info__t.html#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="sota__protocol_8h_source.html">sota_protocol.h</a>&gt;</code></p>
@@ -150,7 +150,7 @@ uint8_t&#160;</td><td class="memItemRight" valign="bottom"><b>nvs_schema_version
 <tr class="separator:adf066db36dfa13858fbed087156e651b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>What the device says about itself on every check-in. </p>
+<div class="textblock"><p>What the device says about itself on every check-in, and in part when it registers (<a class="el" href="sota__protocol_8h.html#a7fd65e33223d2066197eb97018314299" title="The register body: the device ID and hardware, in_trial as on check-ins, and the sha256 hex of the to...">sota_protocol_register_body()</a>). </p>
 <p>NULL members are left out of the body; device_id, framework and chip_family are required. </p>
 </div><hr/>The documentation for this struct was generated from the following file:<ul>
 <li>core/<a class="el" href="sota__protocol_8h_source.html">sota_protocol.h</a></li>

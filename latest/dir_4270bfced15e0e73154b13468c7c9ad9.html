@@ -26,7 +26,7 @@
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.2.0</span>
+   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.3.0</span>
    </div>
    <div id="projectbrief">Shared core of the SimpleOTA Arduino and ESP-IDF clients</div>
   </td>
@@ -107,7 +107,7 @@ Files</h2></td></tr>
 <tr class="memdesc:sota__engine_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The update engine both clients run: boot validation, check-ins, applying an update, the trial and its confirm or rollback, and the deferred reports. <br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top"><a href="sota__engine__priv_8h_source.html"><span class="icondoc"></span></a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__engine__priv_8h.html">sota_engine_priv.h</a></td></tr>
-<tr class="memdesc:sota__engine__priv_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">What sota_engine.c and sota_apply.c share. <br /></td></tr>
+<tr class="memdesc:sota__engine__priv_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">What sota_engine.c, sota_apply.c and sota_token.c share. <br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top"><a href="sota__image_8h_source.html"><span class="icondoc"></span></a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__image_8h.html">sota_image.h</a></td></tr>
 <tr class="memdesc:sota__image_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writing an update into the next app slot. <br /></td></tr>
@@ -125,7 +125,7 @@ Files</h2></td></tr>
 <tr class="memdesc:sota__net_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">HTTP, implemented by the platform port (esp_http_client on ESP32, for both clients) and by the host tests' fake. <br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top"><a href="sota__protocol_8h_source.html"><span class="icondoc"></span></a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__protocol_8h.html">sota_protocol.h</a></td></tr>
-<tr class="memdesc:sota__protocol_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The SimpleOTA HTTP API's request bodies and the check response. <br /></td></tr>
+<tr class="memdesc:sota__protocol_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The SimpleOTA HTTP API's request bodies and the check and register responses. <br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top"><a href="sota__report_8h_source.html"><span class="icondoc"></span></a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__report_8h.html">sota_report.h</a></td></tr>
 <tr class="memdesc:sota__report_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">Delivery and polling policy for deferred status reports. <br /></td></tr>
@@ -147,6 +147,9 @@ Files</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top"><a href="sota__time_8h_source.html"><span class="icondoc"></span></a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__time_8h.html">sota_time.h</a></td></tr>
 <tr class="memdesc:sota__time_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">Duration to FreeRTOS tick conversion. <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top"><a href="sota__token_8h_source.html"><span class="icondoc"></span></a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__token_8h.html">sota_token.h</a></td></tr>
+<tr class="memdesc:sota__token_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The token the device authenticates with, and registration, which gets it one. <br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top"><a href="sota__trial_8h_source.html"><span class="icondoc"></span></a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__trial_8h.html">sota_trial.h</a></td></tr>
 <tr class="memdesc:sota__trial_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a boot means for a saved trial record. <br /></td></tr>

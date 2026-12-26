@@ -32,7 +32,8 @@ var NAVTREE =
       [ "Keys", "md_docs_2NVS__CONTRACT.html#autotoc_md6", null ],
       [ "Write order", "md_docs_2NVS__CONTRACT.html#autotoc_md7", null ],
       [ "Outbox blob", "md_docs_2NVS__CONTRACT.html#autotoc_md8", null ],
-      [ "Compatibility checked", "md_docs_2NVS__CONTRACT.html#autotoc_md9", null ]
+      [ "Update note blob", "md_docs_2NVS__CONTRACT.html#autotoc_md9", null ],
+      [ "Compatibility checked", "md_docs_2NVS__CONTRACT.html#autotoc_md10", null ]
     ] ],
     [ "Data Structures", "annotated.html", [
       [ "Data Structures", "annotated.html", "annotated_dup" ],
@@ -59,7 +60,8 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "annotated.html",
-"sota__signing_8h.html#af27ec7def82c4452c3cd7973c669227aa5c4a829c9a15c309bcabc627d6dc48af"
+"sota__runner_8h.html#a8081ae9e970b508147339876e05be7be",
+"structsota__offer__t.html#aab5b7100a68e665d1cc7444294a9eebe"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronisation';

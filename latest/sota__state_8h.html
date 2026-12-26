@@ -26,7 +26,7 @@
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.2.0</span>
+   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.3.0</span>
    </div>
    <div id="projectbrief">Shared core of the SimpleOTA Arduino and ESP-IDF clients</div>
   </td>
@@ -109,8 +109,14 @@ Data Structures</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsota__identity__t.html">sota_identity_t</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the device reports itself as running.  <a href="structsota__identity__t.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsota__update__t.html">sota_update_t</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The update last written to a slot.  <a href="structsota__update__t.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsota__state__t.html">sota_state_t</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Everything persisted except the outbox, as loaded at boot.  <a href="structsota__state__t.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Everything persisted except the outbox and the token, as loaded at boot.  <a href="structsota__state__t.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsota__tokens__t.html">sota_tokens_t</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The stored device token and where it came from.  <a href="structsota__tokens__t.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="define-members" name="define-members"></a>
@@ -122,6 +128,14 @@ Macros</h2></td></tr>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>SOTA_HASH_HEX_LEN</b>&#160;&#160;&#160;64u</td></tr>
 <tr class="memdesc:ad75248805426e105ccc3970e5468becf"><td class="mdescLeft">&#160;</td><td class="mdescRight">sha256 in hex. <br /></td></tr>
 <tr class="separator:ad75248805426e105ccc3970e5468becf"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aadcd2c1d3730fa84bbbb02c9deb40a70" id="r_aadcd2c1d3730fa84bbbb02c9deb40a70"><td class="memItemLeft" align="right" valign="top"><a id="aadcd2c1d3730fa84bbbb02c9deb40a70" name="aadcd2c1d3730fa84bbbb02c9deb40a70"></a>
+#define&#160;</td><td class="memItemRight" valign="bottom"><b>SOTA_DEVICE_TOKEN_MAX</b>&#160;&#160;&#160;127u</td></tr>
+<tr class="memdesc:aadcd2c1d3730fa84bbbb02c9deb40a70"><td class="mdescLeft">&#160;</td><td class="mdescRight">Longest device token stored. <br /></td></tr>
+<tr class="separator:aadcd2c1d3730fa84bbbb02c9deb40a70"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a91638f7335afba6675eba6d8ae6a2437" id="r_a91638f7335afba6675eba6d8ae6a2437"><td class="memItemLeft" align="right" valign="top"><a id="a91638f7335afba6675eba6d8ae6a2437" name="a91638f7335afba6675eba6d8ae6a2437"></a>
+#define&#160;</td><td class="memItemRight" valign="bottom"><b>SOTA_IMAGE_ID_CAP</b>&#160;&#160;&#160;17u</td></tr>
+<tr class="memdesc:a91638f7335afba6675eba6d8ae6a2437"><td class="mdescLeft">&#160;</td><td class="mdescRight">Characters of an image fingerprint, with the NUL. <br /></td></tr>
+<tr class="separator:a91638f7335afba6675eba6d8ae6a2437"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -147,6 +161,14 @@ bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_set_identi
 bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_set_image_id</b> (const char *image_id)</td></tr>
 <tr class="memdesc:a2c5417db917f3d737ab1bceaad66c7ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">Note the image the live identity runs on. <br /></td></tr>
 <tr class="separator:a2c5417db917f3d737ab1bceaad66c7ee"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae3dc5b6f2c968ea89559b63a6a39589a" id="r_ae3dc5b6f2c968ea89559b63a6a39589a"><td class="memItemLeft" align="right" valign="top"><a id="ae3dc5b6f2c968ea89559b63a6a39589a" name="ae3dc5b6f2c968ea89559b63a6a39589a"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_save_update</b> (const <a class="el" href="structsota__update__t.html">sota_update_t</a> *update)</td></tr>
+<tr class="memdesc:ae3dc5b6f2c968ea89559b63a6a39589a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Note the update whose slot is about to become bootable. <br /></td></tr>
+<tr class="separator:ae3dc5b6f2c968ea89559b63a6a39589a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac9c7b1baf0a70f4e8e7036cafa710dbe" id="r_ac9c7b1baf0a70f4e8e7036cafa710dbe"><td class="memItemLeft" align="right" valign="top"><a id="ac9c7b1baf0a70f4e8e7036cafa710dbe" name="ac9c7b1baf0a70f4e8e7036cafa710dbe"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_clear_update</b> (void)</td></tr>
+<tr class="memdesc:ac9c7b1baf0a70f4e8e7036cafa710dbe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forget it, once the image it wrote runs or never will. <br /></td></tr>
+<tr class="separator:ac9c7b1baf0a70f4e8e7036cafa710dbe"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8e0563945458d4dbdc13b2b373dc2897" id="r_a8e0563945458d4dbdc13b2b373dc2897"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__state_8h.html#a8e0563945458d4dbdc13b2b373dc2897">sota_state_mark_rolled_back</a> (const <a class="el" href="structsota__state__t.html">sota_state_t</a> *st, const char *reason)</td></tr>
 <tr class="memdesc:a8e0563945458d4dbdc13b2b373dc2897"><td class="mdescLeft">&#160;</td><td class="mdescRight">The trial is being rolled back: the previous identity goes live, and sota_trial becomes 2 with the reason, for the next boot to report.  <br /></td></tr>
 <tr class="separator:a8e0563945458d4dbdc13b2b373dc2897"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -162,6 +184,19 @@ bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_end_trial<
 bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_drop_trial</b> (void)</td></tr>
 <tr class="memdesc:a50328a1f285663c70d263c30bbfc94bc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove the trial record and its report context. <br /></td></tr>
 <tr class="separator:a50328a1f285663c70d263c30bbfc94bc"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1b477265c3c91da46d41da5da4b6883f" id="r_a1b477265c3c91da46d41da5da4b6883f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__state_8h.html#a1b477265c3c91da46d41da5da4b6883f">sota_state_load_tokens</a> (<a class="el" href="structsota__tokens__t.html">sota_tokens_t</a> *tokens)</td></tr>
+<tr class="memdesc:a1b477265c3c91da46d41da5da4b6883f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Load the stored token.  <br /></td></tr>
+<tr class="separator:a1b477265c3c91da46d41da5da4b6883f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a87057093c13946ff2d5fe27a2dc869dc" id="r_a87057093c13946ff2d5fe27a2dc869dc"><td class="memItemLeft" align="right" valign="top"><a id="a87057093c13946ff2d5fe27a2dc869dc" name="a87057093c13946ff2d5fe27a2dc869dc"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_save_device_token</b> (const char *token)</td></tr>
+<tr class="memdesc:a87057093c13946ff2d5fe27a2dc869dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Store the device's token. <br /></td></tr>
+<tr class="separator:a87057093c13946ff2d5fe27a2dc869dc"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5110e8bd236f46d35dc0f1f7c5b77eb2" id="r_a5110e8bd236f46d35dc0f1f7c5b77eb2"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__state_8h.html#a5110e8bd236f46d35dc0f1f7c5b77eb2">sota_state_set_token_source</a> (const char *source)</td></tr>
+<tr class="memdesc:a5110e8bd236f46d35dc0f1f7c5b77eb2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Store the hash of the compiled-in token that the stored one was accepted under.  <br /></td></tr>
+<tr class="separator:a5110e8bd236f46d35dc0f1f7c5b77eb2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6ee9c923327567b2ade0dd6dad6e2fa8" id="r_a6ee9c923327567b2ade0dd6dad6e2fa8"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sota__state_8h.html#a6ee9c923327567b2ade0dd6dad6e2fa8">sota_state_drop_device_token</a> (void)</td></tr>
+<tr class="memdesc:a6ee9c923327567b2ade0dd6dad6e2fa8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Remove the stored token.  <br /></td></tr>
+<tr class="separator:a6ee9c923327567b2ade0dd6dad6e2fa8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab650c3784e51c3510fcf3875630cbe9c" id="r_ab650c3784e51c3510fcf3875630cbe9c"><td class="memItemLeft" align="right" valign="top"><a id="ab650c3784e51c3510fcf3875630cbe9c" name="ab650c3784e51c3510fcf3875630cbe9c"></a>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_load_outbox</b> (<a class="el" href="structsota__outbox__t.html">sota_outbox_t</a> *box)</td></tr>
 <tr class="memdesc:ab650c3784e51c3510fcf3875630cbe9c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Load the outbox; an empty one when none is stored or it is not valid. <br /></td></tr>
@@ -175,7 +210,7 @@ bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_save_outbo
 <div class="textblock"><p>Everything a client persists, and the order it is written. </p>
 <p>These keys are a contract with every release in the field: docs/NVS_CONTRACT.md has the rules for changing them.</p>
 <p>Keys in the store (<a class="el" href="sota__kv_8h.html" title="The key-value store the core persists its state in.">sota_kv.h</a>). A key keeps its name and meaning in every release; docs/NVS_CONTRACT.md has the release that first wrote each one:</p>
-<p>sota_build u32 build number of the live (reported) image sota_hash str sha256 hex of the live image sota_ver str version label of the live image sota_image str fingerprint of the image the live identity was last seen running on (<a class="el" href="structsota__boot__info__t.html#a8572362827093953396977399366afbc" title="Fingerprint of the running image (its ELF SHA-256, in hex), empty when unknown.">sota_boot_info_t.image_id</a>) sota_trial u8 0 steady, 1 trial, 3 trial that has booted, 2 rolled back with a report pending sota_staged u8 present while the trial record is written but the boot slot has not switched yet (<a class="el" href="sota__trial_8h.html" title="What a boot means for a saved trial record.">sota_trial.h</a>) sota_new_part u32 flash address the update went to sota_prev_part u32 flash address the update replaced sota_prev_build u32 \ sota_prev_hash str &gt; identity before the update, for a rollback sota_prev_ver str / sota_fail_dep str deployment the confirmed / rolled_back report names sota_fail_build u32 build that report names sota_conf_pend u8 1 until the record's confirmed report is queued sota_rb_reason str why sota_trial is 2; missing means confirm_timeout sota_outbox blob <a class="el" href="structsota__outbox__t.html" title="The outbox, oldest report first.">sota_outbox_t</a>: reports waiting to be sent</p>
+<p>sota_build u32 build number of the live (reported) image sota_hash str sha256 hex of the live image sota_ver str version label of the live image sota_image str fingerprint of the image the live identity was last seen running on (<a class="el" href="structsota__boot__info__t.html#a8572362827093953396977399366afbc" title="Fingerprint of the running image (its ELF SHA-256, in hex), empty when unknown.">sota_boot_info_t.image_id</a>) sota_trial u8 0 steady, 1 trial, 3 trial that has booted, 2 rolled back with a report pending sota_staged u8 present while the trial record is written but the boot slot has not switched yet (<a class="el" href="sota__trial_8h.html" title="What a boot means for a saved trial record.">sota_trial.h</a>) sota_new_part u32 flash address the update went to sota_prev_part u32 flash address the update replaced sota_prev_build u32 \ sota_prev_hash str &gt; identity before the update, for a rollback sota_prev_ver str / sota_fail_dep str deployment the confirmed / rolled_back report names sota_fail_build u32 build that report names sota_conf_pend u8 1 until the record's confirmed report is queued sota_rb_reason str why sota_trial is 2; missing means confirm_timeout sota_outbox blob <a class="el" href="structsota__outbox__t.html" title="The outbox, oldest report first.">sota_outbox_t</a>: reports waiting to be sent sota_upd_image blob <a class="el" href="structsota__update__t.html" title="The update last written to a slot.">sota_update_t</a>: the image the last update wrote sota_dev_tok str the device's own token sota_tok_src str sha256 hex of the compiled-in token that sota_dev_tok was last accepted under</p>
 <p>The functions return false when a write did not reach storage. None of them logs: what to do about a failure is the caller's call. </p>
 </div><h2 class="groupheader">Macro Definition Documentation</h2>
 <a id="aa548a53b644c3170c9a47fa7a0772ff4" name="aa548a53b644c3170c9a47fa7a0772ff4"></a>
@@ -295,6 +330,69 @@ bool&#160;</td><td class="memItemRight" valign="bottom"><b>sota_state_save_outbo
 
 <p>The trial is being rolled back: the previous identity goes live, and sota_trial becomes 2 with the reason, for the next boot to report. </p>
 <p>Restores unconditionally: zero and empty are valid fresh-device values, and skipping them would leave a rolled-back device reporting the new build, which the server would then never offer again. </p>
+
+</div>
+</div>
+<a id="a1b477265c3c91da46d41da5da4b6883f" name="a1b477265c3c91da46d41da5da4b6883f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1b477265c3c91da46d41da5da4b6883f">&#9670;&#160;</a></span>sota_state_load_tokens()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void sota_state_load_tokens </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structsota__tokens__t.html">sota_tokens_t</a> *&#160;</td>
+          <td class="paramname"><em>tokens</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Load the stored token. </p>
+<p>A string too long for its field loads as empty. </p>
+
+</div>
+</div>
+<a id="a5110e8bd236f46d35dc0f1f7c5b77eb2" name="a5110e8bd236f46d35dc0f1f7c5b77eb2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5110e8bd236f46d35dc0f1f7c5b77eb2">&#9670;&#160;</a></span>sota_state_set_token_source()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool sota_state_set_token_source </td>
+          <td>(</td>
+          <td class="paramtype">const char *&#160;</td>
+          <td class="paramname"><em>source</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Store the hash of the compiled-in token that the stored one was accepted under. </p>
+<p>It follows the token: after a cut in between, the device registers again and is told to keep the token. </p>
+
+</div>
+</div>
+<a id="a6ee9c923327567b2ade0dd6dad6e2fa8" name="a6ee9c923327567b2ade0dd6dad6e2fa8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6ee9c923327567b2ade0dd6dad6e2fa8">&#9670;&#160;</a></span>sota_state_drop_device_token()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool sota_state_drop_device_token </td>
+          <td>(</td>
+          <td class="paramtype">void&#160;</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Remove the stored token. </p>
+<p>False when it is still there. </p>
 
 </div>
 </div>

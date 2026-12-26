@@ -26,7 +26,7 @@
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.2.0</span>
+   <div id="projectname">SimpleOTA client<span id="projectnumber">&#160;v1.3.0</span>
    </div>
    <div id="projectbrief">Shared core of the SimpleOTA Arduino and ESP-IDF clients</div>
   </td>
@@ -104,9 +104,8 @@ $(document).ready(function(){initNavTree('structsota__config__t.html',''); initR
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Data Fields</h2></td></tr>
-<tr class="memitem:a3368fcdbdcfb09e94db5113735db73c4" id="r_a3368fcdbdcfb09e94db5113735db73c4"><td class="memItemLeft" align="right" valign="top"><a id="a3368fcdbdcfb09e94db5113735db73c4" name="a3368fcdbdcfb09e94db5113735db73c4"></a>
-const char *&#160;</td><td class="memItemRight" valign="bottom"><b>token</b></td></tr>
-<tr class="memdesc:a3368fcdbdcfb09e94db5113735db73c4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Project or device token. <br /></td></tr>
+<tr class="memitem:a3368fcdbdcfb09e94db5113735db73c4" id="r_a3368fcdbdcfb09e94db5113735db73c4"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsota__config__t.html#a3368fcdbdcfb09e94db5113735db73c4">token</a></td></tr>
+<tr class="memdesc:a3368fcdbdcfb09e94db5113735db73c4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The compiled-in token (<a class="el" href="sota__token_8h.html" title="The token the device authenticates with, and registration, which gets it one.">sota_token.h</a>).  <br /></td></tr>
 <tr class="separator:a3368fcdbdcfb09e94db5113735db73c4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a58a5718f7b391969037e59e56b1ee5a9" id="r_a58a5718f7b391969037e59e56b1ee5a9"><td class="memItemLeft" align="right" valign="top"><a id="a58a5718f7b391969037e59e56b1ee5a9" name="a58a5718f7b391969037e59e56b1ee5a9"></a>
 const char *&#160;</td><td class="memItemRight" valign="bottom"><b>server_url</b></td></tr>
@@ -114,7 +113,7 @@ const char *&#160;</td><td class="memItemRight" valign="bottom"><b>server_url</b
 <tr class="separator:a58a5718f7b391969037e59e56b1ee5a9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6e0cd78a380eedc8f588f2014ca35051" id="r_a6e0cd78a380eedc8f588f2014ca35051"><td class="memItemLeft" align="right" valign="top"><a id="a6e0cd78a380eedc8f588f2014ca35051" name="a6e0cd78a380eedc8f588f2014ca35051"></a>
 <a class="el" href="structsota__device__info__t.html">sota_device_info_t</a>&#160;</td><td class="memItemRight" valign="bottom"><b>device</b></td></tr>
-<tr class="memdesc:a6e0cd78a380eedc8f588f2014ca35051"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sent on every check-in. <br /></td></tr>
+<tr class="memdesc:a6e0cd78a380eedc8f588f2014ca35051"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sent on every check-in, and in part to register. <br /></td></tr>
 <tr class="separator:a6e0cd78a380eedc8f588f2014ca35051"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8919d1aa1fb4aa77687e5f418ad01bef" id="r_a8919d1aa1fb4aa77687e5f418ad01bef"><td class="memItemLeft" align="right" valign="top"><a id="a8919d1aa1fb4aa77687e5f418ad01bef" name="a8919d1aa1fb4aa77687e5f418ad01bef"></a>
 const char *&#160;</td><td class="memItemRight" valign="bottom"><b>version_label</b></td></tr>
@@ -139,7 +138,7 @@ uint32_t&#160;</td><td class="memItemRight" valign="bottom"><b>http_timeout_ms</
 <tr class="separator:ad29b5c193351081619f927c524871fa5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acb3fc16de614e5a35d2c2abf37dddfd6" id="r_acb3fc16de614e5a35d2c2abf37dddfd6"><td class="memItemLeft" align="right" valign="top"><a id="acb3fc16de614e5a35d2c2abf37dddfd6" name="acb3fc16de614e5a35d2c2abf37dddfd6"></a>
 bool&#160;</td><td class="memItemRight" valign="bottom"><b>auto_confirm</b></td></tr>
-<tr class="memdesc:acb3fc16de614e5a35d2c2abf37dddfd6"><td class="mdescLeft">&#160;</td><td class="mdescRight">A trial is confirmed by its first successful check-in. <br /></td></tr>
+<tr class="memdesc:acb3fc16de614e5a35d2c2abf37dddfd6"><td class="mdescLeft">&#160;</td><td class="mdescRight">A trial is confirmed by its first successful check-in, or by a registration that waits for the owner's approval. <br /></td></tr>
 <tr class="separator:acb3fc16de614e5a35d2c2abf37dddfd6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a02bdfb08821ddcf39b8c9f661779815c" id="r_a02bdfb08821ddcf39b8c9f661779815c"><td class="memItemLeft" align="right" valign="top"><a id="a02bdfb08821ddcf39b8c9f661779815c" name="a02bdfb08821ddcf39b8c9f661779815c"></a>
 bool&#160;</td><td class="memItemRight" valign="bottom"><b>auto_reboot</b></td></tr>
@@ -157,6 +156,23 @@ void *&#160;</td><td class="memItemRight" valign="bottom"><b>user</b></td></tr>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Strings are borrowed: they must outlive the engine. </p>
 </div><h2 class="groupheader">Field Documentation</h2>
+<a id="a3368fcdbdcfb09e94db5113735db73c4" name="a3368fcdbdcfb09e94db5113735db73c4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3368fcdbdcfb09e94db5113735db73c4">&#9670;&#160;</a></span>token</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const char* sota_config_t::token</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The compiled-in token (<a class="el" href="sota__token_8h.html" title="The token the device authenticates with, and registration, which gets it one.">sota_token.h</a>). </p>
+<p>NULL or empty: only a stored device token. </p>
+
+</div>
+</div>
 <a id="a48bb34ae9e03915c7c7cabe4424ab859" name="a48bb34ae9e03915c7c7cabe4424ab859"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a48bb34ae9e03915c7c7cabe4424ab859">&#9670;&#160;</a></span>project_id</h2>
 
