@@ -68,6 +68,16 @@ void fake_world_reset(bool bl_rollback)
     fake_kv_set_cut_hook(power_cut);
 }
 
+static void sha256_hex(const void *data, size_t len, char hex[65])
+{
+    uint8_t digest[32];
+    sota_sha256_ctx ctx;
+    sota_sha256_init(&ctx);
+    sota_sha256_update(&ctx, (const uint8_t *)data, len);
+    sota_sha256_final(&ctx, digest);
+    for (int i = 0; i < 32; ++i) sprintf(hex + 2 * i, "%02x", digest[i]);
+}
+
 void fake_server_offer(uint32_t build, const char *dep)
 {
     fs.offer_build = build;
@@ -79,12 +89,21 @@ void fake_server_offer(uint32_t build, const char *dep)
         fs.image[i] = (uint8_t)(x >> 16);
     }
     memcpy(fs.image, &build, sizeof(build));
-    uint8_t digest[32];
-    sota_sha256_ctx ctx;
-    sota_sha256_init(&ctx);
-    sota_sha256_update(&ctx, fs.image, fs.image_len);
-    sota_sha256_final(&ctx, digest);
-    for (int i = 0; i < 32; ++i) sprintf(fs.checksum + 2 * i, "%02x", digest[i]);
+    sha256_hex(fs.image, fs.image_len, fs.checksum);
+}
+
+void fake_usb_flash(int slot, uint32_t build)
+{
+    fw.build[slot] = build;
+    fw.flashed[slot]++;
+    fw.state[slot] = IMG_UNDEFINED;
+    fw.boot = slot;
+}
+
+static void image_id(int slot, char id[SOTA_IMAGE_ID_LEN + 1])
+{
+    snprintf(id, SOTA_IMAGE_ID_LEN + 1, "%04x%04x%08x", (unsigned)fw.build[slot],
+             (unsigned)fw.flashed[slot], (unsigned)fw.project);
 }
 
 /* ESP-IDF's: a new image becomes pending on its first boot, and a pending
@@ -161,13 +180,16 @@ void sota_image_abort(void)
     fw.writing = -1;
 }
 
-bool sota_image_finish(void)
+bool sota_image_close(char id[SOTA_IMAGE_ID_LEN + 1])
 {
     int slot = fw.writing;
     fw.writing = -1;
     if (slot < 0 || fw.fail_finish || fw.written_len < 4) return false;
     memcpy(&fw.build[slot], fw.written, 4);
+    fw.flashed[slot] = 0;
     fw.state[slot] = IMG_UNDEFINED;
+    image_id(slot, id);
+    if (fw.no_id) id[0] = '\0';
     return true;
 }
 
@@ -175,8 +197,8 @@ bool sota_image_finish(void)
 
 void sota_boot_info(sota_boot_info_t *info)
 {
-    snprintf(info->image_id, sizeof(info->image_id), "%08x%08x",
-             (unsigned)fw.project, (unsigned)fw.build[fw.running]);
+    image_id(fw.running, info->image_id);
+    if (fw.id_len) info->image_id[fw.id_len] = '\0';
     info->running_part = k_addr[fw.running];
     info->boot_part = k_addr[fw.boot];
     info->reset_reason = fw.reset_reason;
@@ -310,7 +332,14 @@ static int check_in(const char *body, char *resp, size_t cap)
     ++fs.checks;
     snprintf(fs.last_check, sizeof(fs.last_check), "%s", body);
     if (!fs.offer_build || (current >= fs.offer_build && !fs.offer_old)) {
-        return answer(resp, cap, "{\"update_available\":false,\"status\":\"up_to_date\"}");
+        char text[192];
+        snprintf(text, sizeof(text),
+                 "{\"update_available\":false,\"status\":\"up_to_date\"%s%s%s%s}",
+                 fs.confirm_token ? ",\"device_token_confirmed\":true" : "",
+                 fs.rotate && fs.pending_token[0] ? ",\"device_token\":\"" : "",
+                 fs.rotate ? fs.pending_token : "",
+                 fs.rotate && fs.pending_token[0] ? "\"" : "");
+        return answer(resp, cap, text);
     }
     char version[64];
     if (fs.version) {
@@ -345,16 +374,74 @@ static int status(const char *body, char *resp, size_t cap)
     return answer(resp, cap, "{\"accepted\":true}");
 }
 
+static bool names_token(const char *body, const char *key, const char *token)
+{
+    char sent[65] = "", want[65];
+    if (!token[0] || !sota_json_get_string(body, key, sent, sizeof(sent))) return false;
+    sha256_hex(token, strlen(token), want);
+    return strcmp(sent, want) == 0;
+}
+
+static int register_device(const char *token, const char *body, char *resp, size_t cap)
+{
+    ++fs.registrations;
+    snprintf(fs.last_register, sizeof(fs.last_register), "%s", body);
+    if (!fs.reg_token) return 404;
+    if (strcmp(token, fs.reg_token) != 0) return 401;
+    char text[128];
+    if (fs.refuse) {
+        snprintf(text, sizeof(text), "{\"status\":\"%s\"}", fs.refuse);
+        answer(resp, cap, text);
+    }
+    if (fs.register_status) return fs.register_status;
+    if (fs.refuse) return 200;
+    if (names_token(body, "current_token_hash", fs.device_token) ||
+        names_token(body, "current_token_hash", fs.pending_token)) {
+        return answer(resp, cap, "{\"status\":\"keep_token\"}");
+    }
+    bool known = fs.device_token[0] != '\0';
+    if (!fs.pending_token[0]) {
+        if (known && !fs.approved) {
+            return answer(resp, cap, "{\"status\":\"approval_required\"}");
+        }
+        fs.approved = false;
+        snprintf(fs.pending_token, sizeof(fs.pending_token), "soto_dev_%d", ++fs.issued);
+    }
+    snprintf(text, sizeof(text), "{\"status\":\"registered\",\"device_token\":\"%s\"}",
+             fs.pending_token);
+    return answer(resp, cap, text);
+}
+
+static bool authenticated(const char *token, const char *body, bool check)
+{
+    snprintf(fs.last_bearer, sizeof(fs.last_bearer), "%s", token);
+    if (fs.foreign_token && strcmp(token, fs.foreign_token) == 0) fs.saw_foreign = true;
+    if (strcmp(token, "tok") == 0) return true;
+    if (fs.pending_token[0] && strcmp(token, fs.pending_token) == 0) {
+        bool in_trial = false;
+        sota_json_get_bool(body, "in_trial", &in_trial);
+        if (check && !in_trial) {
+            memcpy(fs.device_token, fs.pending_token, sizeof(fs.device_token));
+            fs.pending_token[0] = '\0';
+        }
+        return true;
+    }
+    return fs.device_token[0] && strcmp(token, fs.device_token) == 0;
+}
+
 int sota_net_post(void *user, const char *url, const char *token, const char *body,
                   char *resp, size_t cap, uint32_t *retry_after_s)
 {
     (void)user;
     if (retry_after_s) *retry_after_s = 0;
-    if (!fs.up || strcmp(token, "tok") != 0) return -1;
+    if (fs.on_request) fs.on_request();
+    if (!fs.up) return -1;
     if (fs.busy_status) {
         if (retry_after_s) *retry_after_s = fs.busy_retry_after_s;
         return fs.busy_status;
     }
+    if (ends_with(url, SOTA_PATH_REGISTER)) return register_device(token, body, resp, cap);
+    if (!authenticated(token, body, ends_with(url, SOTA_PATH_CHECK))) return 401;
     if (ends_with(url, SOTA_PATH_CHECK)) {
         if (fs.check_status) {
             ++fs.checks;

@@ -1,5 +1,61 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+API 1.3: additions only. A project token compiled into the firmware works as
+in 1.2. A compiled-in device token does until the server confirms or replaces
+it. The device then stores its token and keeps using the stored one, also
+after an update to an image with another token. Once a token is stored, an
+update that cannot be noted in NVS fails.
+
+### Added
+
+- **Registration tokens.** Firmware can carry the project's registration
+  token (`soto_reg_...`) in `simpleota_config_t::token`, the same for every
+  device. A device registers with it (`POST /api/v1/ota/register/`), stores
+  the token of its own that the server answers with, and uses that for
+  check-ins and status posts. Firmware with a registration token never
+  contains a device token.
+- The stored token survives every OTA update, also one to an image with
+  another token or none. A USB flash of an image with a different token
+  drops it.
+- When the server rejects the stored token (401), the device keeps it and
+  any unsent report, and asks to register again when it checks, at most once
+  a minute and with no time limit. That minute does not apply when the server
+  does not respond or answers 408, 429 or 5xx: the next check asks again.
+- A new image can register during its trial. The confirm timeout is handled
+  between requests, so a rollback still waits behind at most one request.
+- In managed mode without `manual_confirm`, a registration answered with
+  `approval_required` confirms a trial as a successful check-in does: the
+  image boots, connects and reaches the server with a valid registration
+  token. The board stays on the new image and keeps asking to register until
+  the owner allows it. Its `confirmed` report is sent once it has a token. No
+  other answer without a token confirms a trial.
+- A compiled-in device token is stored once the check response says it
+  belongs to this device (`device_token_confirmed`), and a rotated one is
+  replaced by the check response's `device_token`.
+- Check-ins and registrations carry `"in_trial":true` during a trial.
+
+### Changed
+
+- `simpleota_init()` accepts a missing token when the device has one stored.
+- Three new NVS keys: `sota_dev_tok`, `sota_tok_src`, and `sota_upd_image`,
+  which notes each update before its slot can boot, so that an image flashed
+  over USB is told from an update, during a trial too. An update that cannot
+  be noted fails with `update_end_failed` on a device with a stored token,
+  and installs on any other. Earlier releases ignore the keys: see
+  `docs/NVS_CONTRACT.md`, also for a limit when an older release is flashed
+  for another project.
+- A failed NVS read is told from a missing key. While the device cannot read
+  whether it has a token of its own, or whose it is, it uses a compiled-in
+  project or device token, does not register, and updates fail with
+  `update_end_failed`. It reads again at each check.
+
+Ports: the `sota_kv.h` reads return `sota_kv_read_t`, which tells a missing
+value from one that storage failed to read. `sota_image_finish()` is now the
+engine's, and ports implement `sota_image_close()` in its place, which also
+gives the written image's fingerprint.
+
 ## 1.2.0 (2026-11-20)
 
 API 1.2: additions only. A configuration that leaves the new field at zero

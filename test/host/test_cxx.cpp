@@ -24,6 +24,7 @@
 #include "sota_state.h"
 #include "sota_sys.h"
 #include "sota_time.h"
+#include "sota_token.h"
 #include "sota_trial.h"
 #include "sota_url.h"
 #include "sota_wdt_calc.h"

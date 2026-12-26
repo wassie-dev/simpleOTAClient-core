@@ -16,8 +16,8 @@ FRAMEWORK_TESTS := test_framework_idf test_framework_idf_nobundle \
                    test_framework_arduino test_framework_arduino_nobundle \
                    test_framework_arduino_2_0_4 test_framework_arduino_2_0_3 \
                    test_framework_arduino_unversioned
-TESTS := test_signing test_report test_trial test_wdt test_url test_state test_contract test_protocol test_engine test_unsigned test_cxx \
-         $(FRAMEWORK_TESTS) test_init_trust test_init_trust_unsigned test_image_ota
+TESTS := test_signing test_report test_trial test_wdt test_url test_state test_contract test_protocol test_engine test_register test_unsigned test_cxx \
+         $(FRAMEWORK_TESTS) test_init_trust test_init_trust_unsigned test_image_ota test_kv_nvs
 
 test: $(TESTS)
 	@set -e; for t in $(TESTS); do echo "== $$t"; ./$$t; done
@@ -46,10 +46,13 @@ test_contract: test_contract.c fake_kv.c fake_kv.h $(CORE)/sota_state.c $(wildca
 test_protocol: test_protocol.c $(OBJS)
 	$(CC) $(CFLAGS) $(INC) -o $@ test_protocol.c $(OBJS)
 
-ENGINE := $(CORE)/sota_engine.c $(CORE)/sota_apply.c $(CORE)/sota_state.c
+ENGINE := $(CORE)/sota_engine.c $(CORE)/sota_apply.c $(CORE)/sota_token.c $(CORE)/sota_state.c
 
 test_engine: test_engine.c fake_hal.c fake_hal.h fake_kv.c fake_kv.h fake_malloc.h $(ENGINE) $(OBJS) $(wildcard $(CORE)/*.h)
 	$(CC) $(CFLAGS) $(INC) -include fake_malloc.h -o $@ test_engine.c fake_hal.c fake_kv.c $(ENGINE) $(OBJS)
+
+test_register: test_register.c fake_hal.c fake_hal.h fake_kv.c fake_kv.h $(ENGINE) $(OBJS) $(wildcard $(CORE)/*.h)
+	$(CC) $(CFLAGS) $(INC) -o $@ test_register.c fake_hal.c fake_kv.c $(ENGINE) $(OBJS)
 
 # A build without signed updates: no Monocypher on the link line.
 UNSIGNED := $(ENGINE) $(CORE)/sota_json.c $(CORE)/sota_sha256.c $(CORE)/sota_signing.c $(CORE)/sota_manifest.c $(CORE)/sota_protocol.c
@@ -101,6 +104,10 @@ test_init_trust_unsigned: $(INIT_SRC) ../../include/simpleota.h $(FRAMEWORK_DEPS
 test_image_ota: test_image_ota.c $(PORT)/sota_image_ota.c $(CORE)/sota_image.h esp_stub/esp_ota_ops.h
 	$(CC) $(CFLAGS) $(INC) -Iesp_stub -DCONFIG_IDF_FIRMWARE_CHIP_ID=0x000D -o $@ \
 	    test_image_ota.c $(PORT)/sota_image_ota.c
+
+# The ESP32 port's reads, over a stub nvs.h.
+test_kv_nvs: test_kv_nvs.c $(PORT)/sota_kv_nvs.c $(CORE)/sota_kv.h esp_stub/nvs.h
+	$(CC) $(CFLAGS) $(INC) -Iesp_stub -o $@ test_kv_nvs.c $(PORT)/sota_kv_nvs.c
 
 %.o: $(CORE)/%.c $(wildcard $(CORE)/*.h)
 	$(CC) $(CFLAGS) $(INC) -c -o $@ $<

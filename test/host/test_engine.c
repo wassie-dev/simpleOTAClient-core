@@ -393,7 +393,7 @@ static void test_apply_failures(void)
     fw.fail_boot_set = true;
     expect_failure("slot switch refused", "update_end_failed", SOTA_APPLY_FLASH_FAIL);
     fw.fail_boot_set = false;
-    fake_kv_fail_nth(0);
+    fake_kv_fail_nth(1);
     expect_failure("trial record not saved", "state_save_failed", SOTA_APPLY_FLASH_FAIL);
 
     const char *to_http[] = {"http://cdn.example/fw.bin", NULL};
@@ -808,7 +808,7 @@ static void test_no_early_retry(void)
     fw.fail_boot_set = true;
     expect_no_retry("a slot switch the bootloader refuses", "update_end_failed");
     fw.fail_boot_set = false;
-    fake_kv_fail_nth(0);
+    fake_kv_fail_nth(1);
     expect_no_retry("a trial record that cannot be saved", "state_save_failed");
 
     fs.chunked = true;

@@ -1,6 +1,6 @@
 /**
- * Host checks for the ESP32 port's sota_image_accepts(), built for an
- * ESP32-C6 (CONFIG_IDF_FIRMWARE_CHIP_ID 0x000D) over a stub esp_ota_ops.h.
+ * Host checks for the ESP32 port's sota_image.h, built for an ESP32-C6
+ * (CONFIG_IDF_FIRMWARE_CHIP_ID 0x000D) over a stub esp_ota_ops.h.
  *
  *   make -C test/host test
  */
@@ -12,17 +12,21 @@
 
 #include "esp_ota_ops.h"
 
-const esp_partition_t *esp_ota_get_running_partition(void) { return NULL; }
+static const esp_partition_t k_running = {0x10000, 0x140000};
+static const esp_partition_t k_next = {0x150000, 0x140000};
+
+const esp_partition_t *esp_ota_get_running_partition(void) { return &k_running; }
 const esp_partition_t *esp_ota_get_next_update_partition(const esp_partition_t *start_from)
 {
     (void)start_from;
-    return NULL;
+    return &k_next;
 }
 esp_err_t esp_ota_begin(const esp_partition_t *partition, size_t image_size,
                         esp_ota_handle_t *out_handle)
 {
-    (void)partition; (void)image_size; (void)out_handle;
-    return ESP_FAIL;
+    (void)image_size;
+    *out_handle = 1;
+    return partition == &k_next ? ESP_OK : ESP_FAIL;
 }
 esp_err_t esp_ota_write(esp_ota_handle_t handle, const void *data, size_t size)
 {
@@ -30,7 +34,14 @@ esp_err_t esp_ota_write(esp_ota_handle_t handle, const void *data, size_t size)
     return ESP_FAIL;
 }
 esp_err_t esp_ota_abort(esp_ota_handle_t handle) { (void)handle; return ESP_OK; }
-esp_err_t esp_ota_end(esp_ota_handle_t handle) { (void)handle; return ESP_FAIL; }
+static esp_err_t g_end = ESP_FAIL;
+esp_err_t esp_ota_end(esp_ota_handle_t handle) { (void)handle; return g_end; }
+esp_err_t esp_ota_get_partition_description(const esp_partition_t *partition, esp_app_desc_t *desc)
+{
+    if (partition != &k_next) return ESP_FAIL;
+    for (int i = 0; i < 32; ++i) desc->app_elf_sha256[i] = (uint8_t)(0x0f + i * 0x11);
+    return ESP_OK;
+}
 
 static int g_failures = 0;
 
@@ -68,6 +79,16 @@ int main(void)
 
     memset(h, 0, sizeof(h));
     check(sota_image_accepts(h, 13), "13 bytes cannot tell, so they are accepted");
+
+    uint32_t slot = 0, running = 0;
+    check(sota_image_begin(k_next.size, &slot, &running) && slot == k_next.address &&
+              running == k_running.address,
+          "an update goes into the slot that is not running");
+    char id[SOTA_IMAGE_ID_LEN + 1] = "x";
+    check(!sota_image_close(id) && !id[0], "an image ESP-IDF rejects has no fingerprint");
+    g_end = ESP_OK;
+    check(sota_image_close(id) && strcmp(id, "0f20314253647586") == 0,
+          "a written image's fingerprint is its ELF SHA-256 in lowercase hex");
 
     return g_failures ? 1 : 0;
 }
