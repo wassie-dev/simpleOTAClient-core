@@ -13,9 +13,12 @@ var searchData=
   ['sota_5fnet_5fesp32_5ft_10',['sota_net_esp32_t',['../structsota__net__esp32__t.html',1,'']]],
   ['sota_5foffer_5ft_11',['sota_offer_t',['../structsota__offer__t.html',1,'']]],
   ['sota_5foutbox_5ft_12',['sota_outbox_t',['../structsota__outbox__t.html',1,'']]],
-  ['sota_5freport_5ft_13',['sota_report_t',['../structsota__report__t.html',1,'']]],
-  ['sota_5frunner_5ft_14',['sota_runner_t',['../structsota__runner__t.html',1,'']]],
-  ['sota_5fsha256_5fctx_15',['sota_sha256_ctx',['../structsota__sha256__ctx.html',1,'']]],
-  ['sota_5fsig_5fverifier_5ft_16',['sota_sig_verifier_t',['../structsota__sig__verifier__t.html',1,'']]],
-  ['sota_5fstate_5ft_17',['sota_state_t',['../structsota__state__t.html',1,'']]]
+  ['sota_5fregistration_5ft_13',['sota_registration_t',['../structsota__registration__t.html',1,'']]],
+  ['sota_5freport_5ft_14',['sota_report_t',['../structsota__report__t.html',1,'']]],
+  ['sota_5frunner_5ft_15',['sota_runner_t',['../structsota__runner__t.html',1,'']]],
+  ['sota_5fsha256_5fctx_16',['sota_sha256_ctx',['../structsota__sha256__ctx.html',1,'']]],
+  ['sota_5fsig_5fverifier_5ft_17',['sota_sig_verifier_t',['../structsota__sig__verifier__t.html',1,'']]],
+  ['sota_5fstate_5ft_18',['sota_state_t',['../structsota__state__t.html',1,'']]],
+  ['sota_5ftokens_5ft_19',['sota_tokens_t',['../structsota__tokens__t.html',1,'']]],
+  ['sota_5fupdate_5ft_20',['sota_update_t',['../structsota__update__t.html',1,'']]]
 ];

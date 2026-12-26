@@ -7,9 +7,11 @@ var searchData=
   ['signing_5fkeys_4',['signing_keys',['../structsimpleota__config__t.html#a2832d7c38f016f08c54af57a76819e8d',1,'simpleota_config_t']]],
   ['size_5',['size',['../structsota__offer__t.html#a23c9085bd4221b057bcc79f2c5989d62',1,'sota_offer_t']]],
   ['sota_5fengine_5fwaiting_6',['sota_engine_waiting',['../sota__engine__priv_8h.html#aa897ddae8db41206455e3989ece63ee8',1,'sota_engine_priv.h']]],
-  ['st_7',['st',['../structsota__engine__t.html#a116768faf705e858b212f26daf58c809',1,'sota_engine_t']]],
-  ['stack_5fsize_8',['stack_size',['../structsota__runner__t.html#a3b7081ef196074079b93b56e2d7bb599',1,'sota_runner_t']]],
-  ['staged_9',['staged',['../structsota__state__t.html#a89e0a18f9c8658473da44b55254006c8',1,'sota_state_t::staged'],['../structsota__boot__facts__t.html#a874a945d4126c23e7a792d9dc390ff99',1,'sota_boot_facts_t::staged']]],
-  ['state_10',['state',['../structsota__sha256__ctx.html#a2b526ace9154d49566a360e479148875',1,'sota_sha256_ctx']]],
-  ['stop_11',['stop',['../structsota__runner__t.html#a1de13b231cab7e0212cac5e057bc7609',1,'sota_runner_t']]]
+  ['source_7',['source',['../structsota__tokens__t.html#a334eec4d5376dc9bce27281ce9d171ab',1,'sota_tokens_t']]],
+  ['st_8',['st',['../structsota__engine__t.html#a116768faf705e858b212f26daf58c809',1,'sota_engine_t']]],
+  ['stack_5fsize_9',['stack_size',['../structsota__runner__t.html#a3b7081ef196074079b93b56e2d7bb599',1,'sota_runner_t']]],
+  ['staged_10',['staged',['../structsota__state__t.html#a89e0a18f9c8658473da44b55254006c8',1,'sota_state_t::staged'],['../structsota__boot__facts__t.html#a874a945d4126c23e7a792d9dc390ff99',1,'sota_boot_facts_t::staged']]],
+  ['state_11',['state',['../structsota__sha256__ctx.html#a2b526ace9154d49566a360e479148875',1,'sota_sha256_ctx']]],
+  ['status_12',['status',['../structsota__registration__t.html#a0b85eba221983c2f18a74d1df35dd95b',1,'sota_registration_t']]],
+  ['stop_13',['stop',['../structsota__runner__t.html#a1de13b231cab7e0212cac5e057bc7609',1,'sota_runner_t']]]
 ];

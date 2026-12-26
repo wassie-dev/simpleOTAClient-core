@@ -138,7 +138,7 @@ size_t&#160;</td><td class="memItemRight" valign="bottom"><b>bytes_total</b></td
 <li><code>update_write_failed</code>: a flash write failed.</li>
 <li><code>stream_error</code>, <code>download_stalled</code>, <code>short_read</code>: the download broke, stopped sending (reported one to two CONFIG_SIMPLEOTA_HTTP_TIMEOUT_MS after its last byte), or was not the offer's <code>size</code> (without one, its Content-Length).</li>
 <li><code>checksum_mismatch</code>: the download did not match its SHA-256.</li>
-<li><code>update_end_failed</code>: the image failed ESP-IDF's check, or the boot slot could not be switched.</li>
+<li><code>update_end_failed</code>: the image failed ESP-IDF's check, the boot slot could not be switched, or NVS failed on a device that has, or may have, a stored token.</li>
 <li><code>state_save_failed</code>: the trial record could not be saved.</li>
 </ul>
 <p><code>reason</code> for SIMPLEOTA_EVENT_ROLLING_BACK: <code>confirm_timeout</code>, or the reset that ended the trial: <code>panic</code>, <code>int_wdt</code>, <code>task_wdt</code>, <code>watchdog</code>, <code>brownout</code>, <code>power_on</code>, <code>deep_sleep</code> or <code>reset</code>.</p>

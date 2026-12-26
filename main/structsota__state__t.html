@@ -97,7 +97,7 @@ $(document).ready(function(){initNavTree('structsota__state__t.html',''); initRe
 </div><!--header-->
 <div class="contents">
 
-<p>Everything persisted except the outbox, as loaded at boot.  
+<p>Everything persisted except the outbox and the token, as loaded at boot.  
  <a href="structsota__state__t.html#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="sota__state_8h_source.html">sota_state.h</a>&gt;</code></p>
@@ -144,13 +144,21 @@ uint8_t&#160;</td><td class="memItemRight" valign="bottom"><b>conf_pend</b></td>
 char&#160;</td><td class="memItemRight" valign="bottom"><b>rb_reason</b> [24]</td></tr>
 <tr class="memdesc:acd0a76ba1698914df9751297a287b27f"><td class="mdescLeft">&#160;</td><td class="mdescRight">sota_rb_reason, empty when missing. <br /></td></tr>
 <tr class="separator:acd0a76ba1698914df9751297a287b27f"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a6a031fed0f76f772d23ffe2fa4169cdd" id="r_a6a031fed0f76f772d23ffe2fa4169cdd"><td class="memItemLeft" align="right" valign="top"><a id="a6a031fed0f76f772d23ffe2fa4169cdd" name="a6a031fed0f76f772d23ffe2fa4169cdd"></a>
-char&#160;</td><td class="memItemRight" valign="bottom"><b>image_id</b> [17]</td></tr>
-<tr class="memdesc:a6a031fed0f76f772d23ffe2fa4169cdd"><td class="mdescLeft">&#160;</td><td class="mdescRight">sota_image <br /></td></tr>
-<tr class="separator:a6a031fed0f76f772d23ffe2fa4169cdd"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acf68e5564f635f94c26c7ac0b12b984b" id="r_acf68e5564f635f94c26c7ac0b12b984b"><td class="memItemLeft" align="right" valign="top"><a id="acf68e5564f635f94c26c7ac0b12b984b" name="acf68e5564f635f94c26c7ac0b12b984b"></a>
+char&#160;</td><td class="memItemRight" valign="bottom"><b>image_id</b> [17u]</td></tr>
+<tr class="memdesc:acf68e5564f635f94c26c7ac0b12b984b"><td class="mdescLeft">&#160;</td><td class="mdescRight">sota_image <br /></td></tr>
+<tr class="separator:acf68e5564f635f94c26c7ac0b12b984b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0fa486fea642976768a8855dd0569f4c" id="r_a0fa486fea642976768a8855dd0569f4c"><td class="memItemLeft" align="right" valign="top"><a id="a0fa486fea642976768a8855dd0569f4c" name="a0fa486fea642976768a8855dd0569f4c"></a>
+<a class="el" href="structsota__update__t.html">sota_update_t</a>&#160;</td><td class="memItemRight" valign="bottom"><b>update</b></td></tr>
+<tr class="memdesc:a0fa486fea642976768a8855dd0569f4c"><td class="mdescLeft">&#160;</td><td class="mdescRight">sota_upd_image <br /></td></tr>
+<tr class="separator:a0fa486fea642976768a8855dd0569f4c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1efabc0f849931c9f98439bc0ccdcc40" id="r_a1efabc0f849931c9f98439bc0ccdcc40"><td class="memItemLeft" align="right" valign="top"><a id="a1efabc0f849931c9f98439bc0ccdcc40" name="a1efabc0f849931c9f98439bc0ccdcc40"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>origin_unreadable</b></td></tr>
+<tr class="memdesc:a1efabc0f849931c9f98439bc0ccdcc40"><td class="mdescLeft">&#160;</td><td class="mdescRight">Storage failed to read a key that tells how the running image got here. <br /></td></tr>
+<tr class="separator:a1efabc0f849931c9f98439bc0ccdcc40"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>Everything persisted except the outbox, as loaded at boot. </p>
+<div class="textblock"><p>Everything persisted except the outbox and the token, as loaded at boot. </p>
 </div><hr/>The documentation for this struct was generated from the following file:<ul>
 <li>core/<a class="el" href="sota__state_8h_source.html">sota_state.h</a></li>
 </ul>

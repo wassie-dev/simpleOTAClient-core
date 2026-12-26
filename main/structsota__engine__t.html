@@ -124,6 +124,40 @@ uint8_t&#160;</td><td class="memItemRight" valign="bottom"><b>num_keys</b></td><
 <a class="el" href="structsota__state__t.html">sota_state_t</a>&#160;</td><td class="memItemRight" valign="bottom"><b>st</b></td></tr>
 <tr class="memdesc:a116768faf705e858b212f26daf58c809"><td class="mdescLeft">&#160;</td><td class="mdescRight">As stored, kept current. <br /></td></tr>
 <tr class="separator:a116768faf705e858b212f26daf58c809"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6dc598f12f00305a449ce1f3386275d9" id="r_a6dc598f12f00305a449ce1f3386275d9"><td class="memItemLeft" align="right" valign="top"><a id="a6dc598f12f00305a449ce1f3386275d9" name="a6dc598f12f00305a449ce1f3386275d9"></a>
+<a class="el" href="structsota__tokens__t.html">sota_tokens_t</a>&#160;</td><td class="memItemRight" valign="bottom"><b>tokens</b></td></tr>
+<tr class="memdesc:a6dc598f12f00305a449ce1f3386275d9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The device's own token, as stored. <br /></td></tr>
+<tr class="separator:a6dc598f12f00305a449ce1f3386275d9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a876f17b2b97df1af47ba5377104cf818" id="r_a876f17b2b97df1af47ba5377104cf818"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsota__engine__t.html#a876f17b2b97df1af47ba5377104cf818">token_unsettled</a></td></tr>
+<tr class="memdesc:a876f17b2b97df1af47ba5377104cf818"><td class="mdescLeft">&#160;</td><td class="mdescRight">Storage could not say whether a device token is stored for the running image.  <br /></td></tr>
+<tr class="separator:a876f17b2b97df1af47ba5377104cf818"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:abb82dcd319e8ab75396018e3aef7545e" id="r_abb82dcd319e8ab75396018e3aef7545e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsota__engine__t.html#abb82dcd319e8ab75396018e3aef7545e">record_held</a></td></tr>
+<tr class="memdesc:abb82dcd319e8ab75396018e3aef7545e"><td class="mdescLeft">&#160;</td><td class="mdescRight">settle_boot() is not done with the trial record.  <br /></td></tr>
+<tr class="separator:abb82dcd319e8ab75396018e3aef7545e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad50e266586f5a7f180fac7d1df592a2a" id="r_ad50e266586f5a7f180fac7d1df592a2a"><td class="memItemLeft" align="right" valign="top"><a id="ad50e266586f5a7f180fac7d1df592a2a" name="ad50e266586f5a7f180fac7d1df592a2a"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>confirmed</b></td></tr>
+<tr class="memdesc:ad50e266586f5a7f180fac7d1df592a2a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A confirm left the held record to settle_boot(). <br /></td></tr>
+<tr class="separator:ad50e266586f5a7f180fac7d1df592a2a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a000684da7df0a762b1922bd1b7298a51" id="r_a000684da7df0a762b1922bd1b7298a51"><td class="memItemLeft" align="right" valign="top"><a id="a000684da7df0a762b1922bd1b7298a51" name="a000684da7df0a762b1922bd1b7298a51"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>token_undropped</b></td></tr>
+<tr class="memdesc:a000684da7df0a762b1922bd1b7298a51"><td class="mdescLeft">&#160;</td><td class="mdescRight">A dropped token is still in storage. <br /></td></tr>
+<tr class="separator:a000684da7df0a762b1922bd1b7298a51"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aef72ce2e3c145d9799ff819d321e13d7" id="r_aef72ce2e3c145d9799ff819d321e13d7"><td class="memItemLeft" align="right" valign="top"><a id="aef72ce2e3c145d9799ff819d321e13d7" name="aef72ce2e3c145d9799ff819d321e13d7"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>token_rejected</b></td></tr>
+<tr class="memdesc:aef72ce2e3c145d9799ff819d321e13d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The stored token's last answer was a 401. <br /></td></tr>
+<tr class="separator:aef72ce2e3c145d9799ff819d321e13d7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab706da86e10f2259298ecc1c23ff29fc" id="r_ab706da86e10f2259298ecc1c23ff29fc"><td class="memItemLeft" align="right" valign="top"><a id="ab706da86e10f2259298ecc1c23ff29fc" name="ab706da86e10f2259298ecc1c23ff29fc"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>register_held</b></td></tr>
+<tr class="memdesc:ab706da86e10f2259298ecc1c23ff29fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last registration was answered without a new token,. <br /></td></tr>
+<tr class="separator:ab706da86e10f2259298ecc1c23ff29fc"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a471c398745456a796e3580b4a1e0672b" id="r_a471c398745456a796e3580b4a1e0672b"><td class="memItemLeft" align="right" valign="top"><a id="a471c398745456a796e3580b4a1e0672b" name="a471c398745456a796e3580b4a1e0672b"></a>
+uint32_t&#160;</td><td class="memItemRight" valign="bottom"><b>register_answered_ms</b></td></tr>
+<tr class="memdesc:a471c398745456a796e3580b4a1e0672b"><td class="mdescLeft">&#160;</td><td class="mdescRight">at this time. <br /></td></tr>
+<tr class="separator:a471c398745456a796e3580b4a1e0672b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aeeb160dec4becee9079aa8c18e585ebd" id="r_aeeb160dec4becee9079aa8c18e585ebd"><td class="memItemLeft" align="right" valign="top"><a id="aeeb160dec4becee9079aa8c18e585ebd" name="aeeb160dec4becee9079aa8c18e585ebd"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>approval_pending</b></td></tr>
+<tr class="memdesc:aeeb160dec4becee9079aa8c18e585ebd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last registration waits for the owner's approval. <br /></td></tr>
+<tr class="separator:aeeb160dec4becee9079aa8c18e585ebd"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9884b0c74e386b40c0a55356a134ddd1" id="r_a9884b0c74e386b40c0a55356a134ddd1"><td class="memItemLeft" align="right" valign="top"><a id="a9884b0c74e386b40c0a55356a134ddd1" name="a9884b0c74e386b40c0a55356a134ddd1"></a>
 <a class="el" href="structsota__outbox__t.html">sota_outbox_t</a>&#160;</td><td class="memItemRight" valign="bottom"><b>outbox</b></td></tr>
 <tr class="memdesc:a9884b0c74e386b40c0a55356a134ddd1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Guarded by <a class="el" href="sota__sys_8h.html#af92894133457edea175e8342087b7aa0" title="One lock for every engine.">sota_sys_lock()</a>. <br /></td></tr>
@@ -192,7 +226,42 @@ volatile bool&#160;</td><td class="memItemRight" valign="bottom"><b>timeout_pend
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One engine's state. </p>
 <p>Members are for the core, its API layer and its tests; nothing else should touch them. </p>
-</div><hr/>The documentation for this struct was generated from the following file:<ul>
+</div><h2 class="groupheader">Field Documentation</h2>
+<a id="a876f17b2b97df1af47ba5377104cf818" name="a876f17b2b97df1af47ba5377104cf818"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a876f17b2b97df1af47ba5377104cf818">&#9670;&#160;</a></span>token_unsettled</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool sota_engine_t::token_unsettled</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Storage could not say whether a device token is stored for the running image. </p>
+<p>None is used, stored or dropped until it can. </p>
+
+</div>
+</div>
+<a id="abb82dcd319e8ab75396018e3aef7545e" name="abb82dcd319e8ab75396018e3aef7545e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abb82dcd319e8ab75396018e3aef7545e">&#9670;&#160;</a></span>record_held</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool sota_engine_t::record_held</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>settle_boot() is not done with the trial record. </p>
+<p>Guarded by <a class="el" href="sota__sys_8h.html#af92894133457edea175e8342087b7aa0" title="One lock for every engine.">sota_sys_lock()</a>, as is confirmed. </p>
+
+</div>
+</div>
+<hr/>The documentation for this struct was generated from the following file:<ul>
 <li>core/<a class="el" href="sota__engine_8h_source.html">sota_engine.h</a></li>
 </ul>
 </div><!-- contents -->

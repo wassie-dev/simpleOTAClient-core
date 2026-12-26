@@ -105,7 +105,7 @@ $(document).ready(function(){initNavTree('structsimpleota__config__t.html',''); 
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Data Fields</h2></td></tr>
 <tr class="memitem:ab709351fed92e56e6b7cbb275dab0594" id="r_ab709351fed92e56e6b7cbb275dab0594"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsimpleota__config__t.html#ab709351fed92e56e6b7cbb275dab0594">token</a></td></tr>
-<tr class="memdesc:ab709351fed92e56e6b7cbb275dab0594"><td class="mdescLeft">&#160;</td><td class="mdescRight">Required.  <br /></td></tr>
+<tr class="memdesc:ab709351fed92e56e6b7cbb275dab0594"><td class="mdescLeft">&#160;</td><td class="mdescRight">The project's registration token, or a project or device token (see Tokens above).  <br /></td></tr>
 <tr class="separator:ab709351fed92e56e6b7cbb275dab0594"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a049d49cca8d350716736ebc147cf4216" id="r_a049d49cca8d350716736ebc147cf4216"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsimpleota__config__t.html#a049d49cca8d350716736ebc147cf4216">base_url</a></td></tr>
 <tr class="memdesc:a049d49cca8d350716736ebc147cf4216"><td class="mdescLeft">&#160;</td><td class="mdescRight">Default: "https://simpleota.com".  <br /></td></tr>
@@ -156,7 +156,7 @@ const char *&#160;</td><td class="memItemRight" valign="bottom"><b>version_label
 <tr class="memdesc:a8f45a23a115bb9a87564ed6301a262ed"><td class="mdescLeft">&#160;</td><td class="mdescRight">Seconds a trial has to confirm.  <br /></td></tr>
 <tr class="separator:a8f45a23a115bb9a87564ed6301a262ed"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aaefd766b74f520d0e734ad524ea0d71f" id="r_aaefd766b74f520d0e734ad524ea0d71f"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structsimpleota__config__t.html#aaefd766b74f520d0e734ad524ea0d71f">manual_confirm</a></td></tr>
-<tr class="memdesc:aaefd766b74f520d0e734ad524ea0d71f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Managed mode: true = the app calls <a class="el" href="simpleota_8h.html#a0a7efd9201a01f5e6ee07efac3491e45" title="Confirm the running trial image, after the app&#39;s own health checks pass (manual_confirm,...">simpleota_confirm()</a>; false = the first successful check-in confirms.  <br /></td></tr>
+<tr class="memdesc:aaefd766b74f520d0e734ad524ea0d71f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Managed mode: true = the app calls <a class="el" href="simpleota_8h.html#a0a7efd9201a01f5e6ee07efac3491e45" title="Confirm the running trial image, after the app&#39;s own health checks pass (manual_confirm,...">simpleota_confirm()</a>; false = the first successful check-in confirms, or a registration that waits for the owner's approval.  <br /></td></tr>
 <tr class="separator:aaefd766b74f520d0e734ad524ea0d71f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:accf33e4ff712eb8e3cf487c92a291c68" id="r_accf33e4ff712eb8e3cf487c92a291c68"><td class="memItemLeft" align="right" valign="top"><a id="accf33e4ff712eb8e3cf487c92a291c68" name="accf33e4ff712eb8e3cf487c92a291c68"></a>
 bool&#160;</td><td class="memItemRight" valign="bottom"><b>disable_auto_reboot</b></td></tr>
@@ -208,8 +208,8 @@ void *&#160;</td><td class="memItemRight" valign="bottom"><b>user_ctx</b></td></
       </table>
 </div><div class="memdoc">
 
-<p>Required. </p>
-<p>Project token or per-device token. </p>
+<p>The project's registration token, or a project or device token (see Tokens above). </p>
+<p>Required, unless the device already stored its own. </p>
 
 </div>
 </div>
@@ -429,7 +429,7 @@ void *&#160;</td><td class="memItemRight" valign="bottom"><b>user_ctx</b></td></
       </table>
 </div><div class="memdoc">
 
-<p>Managed mode: true = the app calls <a class="el" href="simpleota_8h.html#a0a7efd9201a01f5e6ee07efac3491e45" title="Confirm the running trial image, after the app&#39;s own health checks pass (manual_confirm,...">simpleota_confirm()</a>; false = the first successful check-in confirms. </p>
+<p>Managed mode: true = the app calls <a class="el" href="simpleota_8h.html#a0a7efd9201a01f5e6ee07efac3491e45" title="Confirm the running trial image, after the app&#39;s own health checks pass (manual_confirm,...">simpleota_confirm()</a>; false = the first successful check-in confirms, or a registration that waits for the owner's approval. </p>
 <p>Polling mode always needs <a class="el" href="simpleota_8h.html#a0a7efd9201a01f5e6ee07efac3491e45" title="Confirm the running trial image, after the app&#39;s own health checks pass (manual_confirm,...">simpleota_confirm()</a>. </p>
 
 </div>

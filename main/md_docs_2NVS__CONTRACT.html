@@ -112,7 +112,7 @@ Where</h1>
 <li>ESP32: NVS namespace <code>"simpleota"</code> in the default <code>nvs</code> partition (<code>port/esp32/sota_kv_nvs.c</code>). Arduino's <code>Preferences("simpleota")</code> is the same store, so both clients read the same keys.</li>
 <li>Key names are at most 15 characters (the NVS limit).</li>
 <li>Strings are NUL-terminated NVS strings; <code>u8</code> and <code>u32</code> are NVS integers of that width. A key read with another type is treated as missing.</li>
-<li>Anyone erasing the NVS partition or the <code>simpleota</code> namespace resets the device to "no update yet": build 0, no trial, no reports.</li>
+<li>Anyone erasing the NVS partition or the <code>simpleota</code> namespace resets the device to "no update yet": the build its image declares (<code>image_build</code>, else 0), no trial, no reports. It also loses the device's own token. With a registration token compiled in, the device must register again, and the server may want the owner's approval before it gives a new one. With any other token compiled in, the device goes back to that one, which no longer works if it was a device token that has been rotated since.</li>
 </ul>
 <h1><a class="anchor" id="autotoc_md6"></a>
 Keys</h1>
@@ -150,18 +150,26 @@ Keys</h1>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyNone"><code>sota_rb_reason</code>   </td><td class="markdownTableBodyNone">str   </td><td class="markdownTableBodyNone">Why <code>sota_trial</code> is 2 (under 24 chars). Missing means <code>confirm_timeout</code>.   </td><td class="markdownTableBodyNone">Arduino 0.5, ESP-IDF 0.1    </td></tr>
 <tr class="markdownTableRowEven">
-<td class="markdownTableBodyNone"><code>sota_outbox</code>   </td><td class="markdownTableBodyNone">blob   </td><td class="markdownTableBodyNone">Reports waiting to be sent; layout below. Missing: none.   </td><td class="markdownTableBodyNone">Arduino 0.5, ESP-IDF 0.2   </td></tr>
+<td class="markdownTableBodyNone"><code>sota_outbox</code>   </td><td class="markdownTableBodyNone">blob   </td><td class="markdownTableBodyNone">Reports waiting to be sent; layout below. Missing: none.   </td><td class="markdownTableBodyNone">Arduino 0.5, ESP-IDF 0.2    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>sota_upd_image</code>   </td><td class="markdownTableBodyNone">blob   </td><td class="markdownTableBodyNone">The image the last update wrote, and the one it replaces; layout below. Missing: no update under way, or one from a release that does not write it.   </td><td class="markdownTableBodyNone">core 1.3.0    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><code>sota_dev_tok</code>   </td><td class="markdownTableBodyNone">str   </td><td class="markdownTableBodyNone">The device's own token, at most 127 chars, used for check-ins and status posts. Missing: none.   </td><td class="markdownTableBodyNone">core 1.3.0    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>sota_tok_src</code>   </td><td class="markdownTableBodyNone">str   </td><td class="markdownTableBodyNone">sha256 hex (64 chars) of the compiled-in token that <code>sota_dev_tok</code> was last accepted under. Missing or different from the running image's: register again.   </td><td class="markdownTableBodyNone">core 1.3.0   </td></tr>
 </table>
 <p>"All with rollback" means Arduino 0.2 and ESP-IDF 0.1 onwards.</p>
 <p>Readers fall back as follows, and must keep doing so:</p>
 <ul>
 <li><code>sota_new_part</code> missing: the update's image is the one that is not at <code>sota_prev_part</code> (Arduino releases up to 0.6.0 write only <code>sota_prev_part</code>).</li>
 <li><code>sota_rb_reason</code> missing with <code>sota_trial</code> 2: <code>confirm_timeout</code>.</li>
+<li><code>sota_dev_tok</code> missing: the compiled-in token is used, or is used to register the device. Releases before core 1.3.0 always use the compiled-in one, and leave both token keys as they are.</li>
 <li><code>sota_image</code> missing: treated like an image that differs (see below).</li>
 </ul>
 <h1><a class="anchor" id="autotoc_md7"></a>
 Write order</h1>
 <p>Each step is in this order so that a power cut between any two writes leaves a state the next boot resolves to a known image and identity.</p>
+<p><b>Noting an update:</b> <code>sota_upd_image</code>, once the image is written and before anything below. When that write fails, or the image's fingerprint cannot be read, a device with a stored <code>sota_dev_tok</code> does not apply the update, and any other device applies it without a note.</p>
 <p><b>Staging an update</b> (before the boot slot switches):</p>
 <ol type="1">
 <li><code>sota_staged</code> = 1</li>
@@ -180,6 +188,13 @@ Write order</h1>
 <p><b>Rollback:</b> previous identity into <code>sota_build</code>, <code>sota_hash</code>, <code>sota_ver</code>, then <code>sota_rb_reason</code>, then <code>sota_trial</code> = 2 (last), then leave the image.</p>
 <p><b>Queuing a report:</b> write <code>sota_outbox</code>, then erase the trial keys, <code>sota_trial</code> first: <code>sota_trial</code>, <code>sota_staged</code>, <code>sota_new_part</code>, <code>sota_prev_part</code>, <code>sota_prev_build</code>, <code>sota_prev_hash</code>, <code>sota_prev_ver</code>, <code>sota_fail_dep</code>, <code>sota_fail_build</code>, <code>sota_conf_pend</code>, <code>sota_rb_reason</code>.</p>
 <p><b>Image noted:</b> <code>sota_image</code> is written at boot whenever it differs from the running image. If that boot has no trial record and no pending <code>confirmed</code> report, nothing explains the new image (it was flashed some other way, such as over USB), so first <code>sota_build</code> is set to the image's declared build (<code>image_build</code>, else 0) and <code>sota_hash</code>, <code>sota_ver</code> to empty.</p>
+<p><b>Storing a device token:</b> <code>sota_dev_tok</code>, then <code>sota_tok_src</code>, before the token is first used. After a cut in between, the device registers again and the server tells it to keep the token.</p>
+<p>A device token whose <code>sota_tok_src</code> is missing, or that is itself the compiled-in one, gets <code>sota_tok_src</code> written from the next accepted check-in outside a trial, unless a registration token is compiled in, in which case the device registers instead.</p>
+<p><b>Dropping a device token:</b> only when <code>sota_image</code> is about to be noted for an image flashed other than by an update, and that image carries a compiled-in token whose hash is not <code>sota_tok_src</code>. Erase <code>sota_dev_tok</code>, then <code>sota_tok_src</code>, before the writes for a noted image, so a cut leaves the image not noted and the next boot finishes the drop. An erase that fails leaves the token unused, and is tried again on the next boot and before an update is applied, which fails while the token is still there. No other path erases them: not an update, a trial, a rollback, or a 401 from the server.</p>
+<p><b>A failed read</b> is not a missing key. When <code>sota_dev_tok</code> or <code>sota_tok_src</code> cannot be read, or a token is stored and the running image is not known to be the one in <code>sota_image</code> while <code>sota_image</code>, <code>sota_upd_image</code>, <code>sota_trial</code>, <code>sota_conf_pend</code> or <code>sota_fail_build</code> cannot be read, the device does not decide. It writes neither token key nor <code>sota_image</code>, applies no update and does not register. A trial runs and ends as always, but its report is queued, and its record erased, only once the keys can be read. The device checks in with a compiled-in project or device token, if any. It reads the keys again at each check, and on the next boot.</p>
+<p><b>Telling an update from a flash:</b> the running image came from an update when it is <code>sota_upd_image</code>'s <code>to</code> and <code>sota_image</code> is its <code>from</code>, or, while <code>sota_trial</code> is set, the other way round (a rollback). Any other image was flashed, during a trial too. Without a note, or when <code>sota_fail_build</code> names another build than the note while <code>sota_trial</code> or <code>sota_conf_pend</code> is set, an older release applied the update: the image then counts as flashed only when neither key is set. The first boot of such a trial writes the note itself. The note is erased at the end of a boot without a trial whose image is noted and boots next, unless one of these keys cannot be read then.</p>
+<p><b>Limit:</b> releases before core 1.3.0 ignore the stored token and never drop it. When one of them is flashed over USB for another project, and that image is later updated over the air to 1.3.0 or newer, the device finds the token of its old project. An image with a registration token uses it until it registers again. An image with a project or device token, or none, never registers, so the device stays on the old project. The older release leaves nothing by which the newer one could tell. Flash 1.3.0 or newer when moving a device to another project, or erase NVS, which also loses the device's token (see "Where" above).</p>
+<p><b>Limit:</b> an image flashed over USB into the slot of an unconfirmed update takes that update's place in the trial record, so its first boot can roll back to the previous firmware. When the flash dropped the stored token, that firmware has none and registers again, or uses its compiled-in token of an older kind.</p>
 <h1><a class="anchor" id="autotoc_md8"></a>
 Outbox blob</h1>
 <p><code>sota_outbox</code> is one blob of 212 bytes, little-endian, natural alignment:</p>
@@ -212,14 +227,31 @@ Outbox blob</h1>
 </table>
 <p>A blob with another version or size, a count above 2, or a report that breaks these rules is ignored as if empty.</p>
 <h1><a class="anchor" id="autotoc_md9"></a>
+Update note blob</h1>
+<p><code>sota_upd_image</code> is one blob of 40 bytes, little-endian, natural alignment:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Offset   </th><th class="markdownTableHeadNone">Size   </th><th class="markdownTableHeadNone">Field    </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">0   </td><td class="markdownTableBodyNone">4   </td><td class="markdownTableBodyNone"><code>build</code>, u32: the update's build    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">4   </td><td class="markdownTableBodyNone">17   </td><td class="markdownTableBodyNone"><code>from</code>, NUL-terminated: <code>sota_image</code> when the update was written    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">21   </td><td class="markdownTableBodyNone">17   </td><td class="markdownTableBodyNone"><code>to</code>, NUL-terminated: the update's ELF SHA-256 prefix, 16 hex chars, or fewer when the image wrote the note itself    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">38   </td><td class="markdownTableBodyNone">2   </td><td class="markdownTableBodyNone">padding   </td></tr>
+</table>
+<p>ESP-IDF can be configured to give the running image's fingerprint shorter than 16 characters, so <code>to</code> matches one that is a prefix of it.</p>
+<h1><a class="anchor" id="autotoc_md10"></a>
 Compatibility checked</h1>
 <p><code>test/host/test_contract.c</code> checks:</p>
 <ul>
 <li>the key types and values above, and the outbox layout;</li>
 <li>that trial records written as Arduino 0.6.0 and ESP-IDF 0.2.x write them load and classify as those releases meant;</li>
-<li>that what this release writes is readable, with the same types, by those releases.</li>
+<li>that what this release writes is readable, with the same types, by those releases;</li>
+<li>that the token keys and the update note change nothing those releases load.</li>
 </ul>
-<p><code>test/host/test_state.c</code> and <code>test_engine.c</code> cut power at every write above and check that each run ends on the image it reports.</p>
+<p><code>test/host/test_state.c</code> and <code>test_engine.c</code> cut power at every write above and check that each run ends on the image it reports. <code>test_register.c</code> does the same for the token keys, and checks that each run ends with the device's token stored and in use.</p>
 <p>Not covered by host tests, and part of the hardware test list for each release: an OTA update from the previous release of each client that is confirmed, and one that rolls back to it. </p>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->
